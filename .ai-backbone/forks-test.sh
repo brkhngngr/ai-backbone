@@ -1,0 +1,228 @@
+# Sourced by self-test.sh in the shell lane. Local bare remotes and a fake forge only.
+
+( cd "$root" && just new-project "$tmp/fs47" en ) >/dev/null 2>&1
+fs47="$tmp/fs47"
+mkdir -p "$tmp/f47-upstream-work"
+git -C "$tmp/f47-upstream-work" init -q -b main
+printf '# Upstream rules\nUse the upstream toolchain.\n' > "$tmp/f47-upstream-work/AGENTS.md"
+printf '# Contributing\nKeep changes focused.\n' > "$tmp/f47-upstream-work/CONTRIBUTING.md"
+mkdir -p "$tmp/f47-upstream-work/src"
+printf '# Nearer rules\nThe nearest file wins.\n' > "$tmp/f47-upstream-work/src/AGENTS.md"
+printf 'first\n' > "$tmp/f47-upstream-work/src/app.txt"
+git -C "$tmp/f47-upstream-work" add -A
+git -C "$tmp/f47-upstream-work" commit -qm "feat: initial upstream"
+git clone -q --bare "$tmp/f47-upstream-work" "$tmp/f47-upstream.git"
+git -C "$tmp/f47-upstream-work" remote add origin "$tmp/f47-upstream.git"
+git clone -q --bare "$tmp/f47-upstream.git" "$tmp/example.git"
+git clone -q --bare "$tmp/f47-upstream.git" "$tmp/sample.git"
+cd "$fs47" || exit 1
+printf 'layout = "forks"\n' > .ai-backbone/project.toml
+printf 'repos/\n' >> .gitignore
+just save "chore: a shared forks shell" >/dev/null 2>&1
+check "fork clones our fork and adds upstream under repos/<name>/" \
+  "just fork '$tmp/example.git' '$tmp/f47-upstream.git' && [ \"\$(git -C repos/example remote get-url origin)\" = '$tmp/example.git' ] && [ \"\$(git -C repos/example remote get-url upstream)\" = '$tmp/f47-upstream.git' ] && git check-ignore -q repos/example"
+check "a second fork shares the same shell" \
+  "just fork '$tmp/sample.git' '$tmp/f47-upstream.git' && [ -d repos/sample/.git ] && [ -f brain/forks/example/state.json ] && [ -f brain/forks/sample/state.json ]"
+check "new upstream rules stop delegation before a worker or branch starts" \
+  "says 'delegation, pushing and posting stop' just delegate example 'change one file' && [ -z \"\$(git -C repos/example branch --list 'delegate/*')\" ]"
+check "the rules acknowledgement records the current digest" \
+  "just fork-rules-ack example >/dev/null && just fork-rules-ack sample >/dev/null && grep -q 'rules_ack' brain/forks/example/state.json"
+
+printf 'second\n' >> "$tmp/f47-upstream-work/src/app.txt"
+git -C "$tmp/f47-upstream-work" commit -qam "feat: upstream moves"
+git -C "$tmp/f47-upstream-work" push -q origin main
+example_old=$(git -C repos/example rev-parse HEAD)
+example_origin_old=$(git -C "$tmp/example.git" rev-parse main)
+check "fork-sync fast-forwards the local default branch" \
+  "just fork-sync example && [ \"\$(git -C repos/example rev-parse HEAD)\" = \"\$(git -C '$tmp/f47-upstream.git' rev-parse main)\" ] && [ \"\$(git -C repos/example rev-parse HEAD)\" != '$example_old' ]"
+check "fork-sync does not push our fork" \
+  "[ \"\$(git -C '$tmp/example.git' rev-parse main)\" = '$example_origin_old' ]"
+printf 'local\n' >> repos/example/src/app.txt
+git -C repos/example commit -qam "fix: a local default commit"
+printf 'third\n' >> "$tmp/f47-upstream-work/src/app.txt"
+git -C "$tmp/f47-upstream-work" commit -qam "feat: upstream diverges"
+git -C "$tmp/f47-upstream-work" push -q origin main
+diverged=$(git -C repos/example rev-parse HEAD)
+check "fork-sync refuses divergence without merging, rebasing or moving the branch" \
+  "says 'diverged.*merge, rebase and force are refused' just fork-sync example && [ \"\$(git -C repos/example rev-parse HEAD)\" = '$diverged' ]"
+
+mkdir -p "$tmp/f47-bin" "$tmp/f47-home"
+cat > "$tmp/f47-bin/worker" <<'EOF'
+#!/usr/bin/env bash
+prompt=""
+: > "$FAKE_FORK_LOG.allow"
+: > "$FAKE_FORK_LOG.deny"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -p) prompt=$2; shift 2 ;;
+    --allow) printf '%s\n' "$2" >> "$FAKE_FORK_LOG.allow"; shift 2 ;;
+    --deny) printf '%s\n' "$2" >> "$FAKE_FORK_LOG.deny"; shift 2 ;;
+    --output-format|--permission-mode|--background-wait-timeout|--sandbox) shift 2 ;;
+    --disable-web-search|--trust) shift ;;
+    *) shift ;;
+  esac
+done
+pwd -P > "$FAKE_FORK_LOG.cwd"
+printf '%s\n' "$prompt" > "$FAKE_FORK_LOG.prompt"
+printf 'worker\n' > worker-did.txt
+git add worker-did.txt
+git commit -qm "test: worker change" --no-verify
+printf 'worker finished\n'
+EOF
+chmod +x "$tmp/f47-bin/worker"
+check "delegate runs the worker inside only the named fork and carries every nearer rule" \
+  "env HOME='$tmp/f47-home' WORKER=grok WORKER_BIN='$tmp/f47-bin/worker' FAKE_FORK_LOG='$tmp/f47-worker' DELEGATE_DISK_FLOOR_GB=0 DELEGATE_IDLE=0 DELEGATE_TIMEOUT=2 just delegate sample 'make a focused change' >/dev/null && [ -f repos/sample/worker-did.txt ] && [ ! -e repos/example/worker-did.txt ] && [ \"\$(cat '$tmp/f47-worker.cwd')\" = \"\$(cd repos/sample && pwd -P)\" ] && grep -q 'Keep changes focused' '$tmp/f47-worker.prompt' && grep -q 'The nearest file wins' '$tmp/f47-worker.prompt'"
+check "a silent-rules task names the smallest relevant upstream checks" \
+  "grep -q 'smallest relevant checks' '$tmp/f47-worker.prompt' && grep -q \"upstream's own toolchain\" '$tmp/f47-worker.prompt'"
+check "the fork worker retains the push and forge command denials" \
+  "grep -qx 'Bash(git push:\*)' '$tmp/f47-worker.deny' && grep -qx 'Bash(gh:\*)' '$tmp/f47-worker.deny' && ! grep -q 'Commit with just save' '$tmp/f47-worker.prompt'"
+
+git -C repos/sample checkout -q main
+printf '\nRead the nearer file first.\n' >> repos/sample/src/AGENTS.md
+git -C repos/sample commit -qam "docs: upstream rule changed"
+sample_origin_was=$(git -C "$tmp/sample.git" rev-parse main)
+check "a changed rules digest stops both delegate and the fork push" \
+  "says 'rules.*changed' just delegate sample 'another change' && says 'rules.*changed' just fork-push sample && [ \"\$(git -C '$tmp/sample.git' rev-parse main)\" = '$sample_origin_was' ]"
+check "acknowledgement permits the separately approved origin push, never upstream" \
+  "just fork-rules-ack sample >/dev/null && just fork-push sample && [ \"\$(git -C '$tmp/sample.git' rev-parse main)\" = \"\$(git -C repos/sample rev-parse HEAD)\" ] && [ \"\$(git -C '$tmp/f47-upstream.git' rev-parse main)\" != \"\$(git -C repos/sample rev-parse HEAD)\" ]"
+
+cat > "$tmp/f47-forge.py" <<'PY'
+import json
+import os
+import sys
+with open(os.environ["FAKE_FORK_LOG.calls"], "a", encoding="utf-8") as handle:
+    handle.write(sys.argv[-1] + "\n")
+args = sys.argv[1:]
+endpoint = next((arg for arg in args if arg.startswith("repos/")), args[-1])
+if "--method" in args:
+    payload = json.load(sys.stdin)
+    with open(os.environ["FAKE_FORK_LOG.posts"], "a", encoding="utf-8") as handle:
+        handle.write(json.dumps({"endpoint": endpoint, "payload": payload}, sort_keys=True) + "\n")
+    answer = {"number": 42, "html_url": "https://example.invalid/42"}
+elif "/pulls?" in endpoint:
+    answer = [{"number": 7, "title": "A focused change", "head": {"repo": {}}}]
+elif "/issues/7/comments" in endpoint:
+    answer = [{"id": 1}, {"id": 2}]
+elif "/pulls/7/comments" in endpoint:
+    answer = [{"id": 3}]
+else:
+    answer = []
+print(json.dumps(answer))
+PY
+check "fork-refresh caches upstream lag, open pull requests and review comments with a time" \
+  "env AI_BACKBONE_FORK_FORGE='$tmp/f47-forge.py' FAKE_FORK_LOG.calls='$tmp/f47-forge-calls' just fork-refresh example && grep -q 'refreshed_at' brain/forks/example/cache.json && grep -q '\"upstream_ahead\": 1' brain/forks/example/cache.json && grep -q '\"number\": 7' brain/forks/example/cache.json && grep -q '\"review_comments\": 3' brain/forks/example/cache.json"
+
+mkdir -p brain
+printf 'Privateexample\n' > brain/private-names.txt
+printf 'Privateexample\n' >> repos/sample/src/app.txt
+git -C repos/sample commit -qam "docs: a name that must stay private" --no-verify
+sample_gate_was=$(git -C "$tmp/sample.git" rev-parse main)
+check "the all-forks publish gate scans a nested fork and pushes nothing from it" \
+  "says 'a private name in src/app.txt' just publish && ! grep -q 'Privateexample' '$tmp/says.out' && [ \"\$(git -C '$tmp/sample.git' rev-parse main)\" = '$sample_gate_was' ]"
+git -C repos/sample reset -q --hard HEAD~1
+check "publish covers every fork's origin and keeps the shell's own remote separate" \
+  "just publish >/dev/null && [ \"\$(git -C '$tmp/example.git' rev-parse main)\" = \"\$(git -C repos/example rev-parse HEAD)\" ] && [ \"\$(git -C '$tmp/sample.git' rev-parse main)\" = \"\$(git -C repos/sample rev-parse HEAD)\" ]"
+
+# Exact-text issue and pull-request approval (task 5), against the same fake forge.
+printf 'Issue body\nSecond line.\n' > "$tmp/f47-issue-body"
+printf 'Pull request body\n' > "$tmp/f47-pr-body"
+: > "$tmp/f47-posts"
+check "an issue draft records target, title and exact body, and approval is separate" \
+  "just fork-draft sample issue upstream-owner/example 'A clear title' '$tmp/f47-issue-body' && just fork-approve sample issue >/dev/null && grep -q 'A clear title' brain/forks/sample/drafts/issue.json && grep -q 'approved_digest' brain/forks/sample/drafts/issue.json"
+check "a worker cannot post even an approved issue" \
+  "says 'worker can never post' env AI_BACKBONE_FORK_WORKER=1 AI_BACKBONE_FORK_FORGE='$tmp/f47-forge.py' FAKE_FORK_LOG.calls='$tmp/f47-forge-calls' FAKE_FORK_LOG.posts='$tmp/f47-posts' just fork-post sample issue && [ ! -s '$tmp/f47-posts' ]"
+check "one changed character in an approved issue title refuses the post" \
+  "perl -pi -e 's/A clear title/A clear Title/' brain/forks/sample/drafts/issue.json && says 'differs from the approved exact text' env AI_BACKBONE_FORK_FORGE='$tmp/f47-forge.py' FAKE_FORK_LOG.calls='$tmp/f47-forge-calls' FAKE_FORK_LOG.posts='$tmp/f47-posts' just fork-post sample issue && [ ! -s '$tmp/f47-posts' ]"
+perl -pi -e 's/A clear Title/A clear title/' brain/forks/sample/drafts/issue.json
+check "one changed character in the issue body refuses the post" \
+  "perl -pi -e 's/Issue body/Issue Body/' brain/forks/sample/drafts/issue.json && says 'differs from the approved exact text' env AI_BACKBONE_FORK_FORGE='$tmp/f47-forge.py' FAKE_FORK_LOG.calls='$tmp/f47-forge-calls' FAKE_FORK_LOG.posts='$tmp/f47-posts' just fork-post sample issue && [ ! -s '$tmp/f47-posts' ]"
+perl -pi -e 's/Issue Body/Issue body/' brain/forks/sample/drafts/issue.json
+check "one changed character in the issue target refuses the post" \
+  "perl -pi -e 's/upstream-owner\\/example/upstream-owner\\/examplf/' brain/forks/sample/drafts/issue.json && says 'differs from the approved exact text' env AI_BACKBONE_FORK_FORGE='$tmp/f47-forge.py' FAKE_FORK_LOG.calls='$tmp/f47-forge-calls' FAKE_FORK_LOG.posts='$tmp/f47-posts' just fork-post sample issue && [ ! -s '$tmp/f47-posts' ]"
+perl -pi -e 's/upstream-owner\/examplf/upstream-owner\/example/' brain/forks/sample/drafts/issue.json
+check "posting the restored exact issue sends its target, title and body unchanged" \
+  "env AI_BACKBONE_FORK_FORGE='$tmp/f47-forge.py' FAKE_FORK_LOG.calls='$tmp/f47-forge-calls' FAKE_FORK_LOG.posts='$tmp/f47-posts' just fork-post sample issue && grep -q 'upstream-owner/example/issues' '$tmp/f47-posts' && grep -q 'A clear title' '$tmp/f47-posts' && grep -q 'Issue body\\\\nSecond line.' '$tmp/f47-posts'"
+
+f47_pr="brain/forks/sample/drafts/pr-topic-focused-change.json"
+check "a pull-request draft whose fork owner cannot be found is refused, not drafted with a bare branch" \
+  "says 'fork owner could not be read.*bare branch is refused' just fork-draft sample pr upstream-owner/example 'A focused change' '$tmp/f47-pr-body' main topic/focused-change && [ ! -e '$f47_pr' ]"
+f47_origin=$(git -C repos/sample remote get-url origin)
+git -C repos/sample remote set-url origin https://github.com/fork-owner/sample.git
+check "a pull-request draft records base, branch and the owner-prefixed head from an https origin" \
+  "just fork-draft sample pr upstream-owner/example 'A focused change' '$tmp/f47-pr-body' main topic/focused-change && just fork-approve sample pr topic/focused-change >/dev/null && grep -q '\"base\": \"main\"' '$f47_pr' && grep -q '\"head\": \"fork-owner:topic/focused-change\"' '$f47_pr'"
+check "one changed character in the pull-request base refuses the post" \
+  "perl -pi -e 's/\"base\": \"main\"/\"base\": \"maim\"/' '$f47_pr' && says 'differs from the approved exact text' env AI_BACKBONE_FORK_FORGE='$tmp/f47-forge.py' FAKE_FORK_LOG.calls='$tmp/f47-forge-calls' FAKE_FORK_LOG.posts='$tmp/f47-posts' just fork-post sample pr"
+perl -pi -e 's/"base": "maim"/"base": "main"/' "$f47_pr"
+check "one changed character in the pull-request branch refuses the post" \
+  "perl -pi -e 's/\"branch\": \"topic\\/focused-change\"/\"branch\": \"topic\\/focused-changf\"/' '$f47_pr' && says 'differs from the approved exact text' env AI_BACKBONE_FORK_FORGE='$tmp/f47-forge.py' FAKE_FORK_LOG.calls='$tmp/f47-forge-calls' FAKE_FORK_LOG.posts='$tmp/f47-posts' just fork-post sample pr"
+perl -pi -e 's/"branch": "topic\/focused-changf"/"branch": "topic\/focused-change"/' "$f47_pr"
+pr_posts=$(wc -l < "$tmp/f47-posts" | tr -d ' ')
+check "the exact approved pull request reaches the fake forge with base and head owner:branch" \
+  "env AI_BACKBONE_FORK_FORGE='$tmp/f47-forge.py' FAKE_FORK_LOG.calls='$tmp/f47-forge-calls' FAKE_FORK_LOG.posts='$tmp/f47-posts' just fork-post sample pr && [ \$(wc -l < '$tmp/f47-posts' | tr -d ' ') -eq $((pr_posts + 1)) ] && grep -q 'upstream-owner/example/pulls' '$tmp/f47-posts' && grep -q 'Pull request body' '$tmp/f47-posts' && grep -q '\"head\": \"fork-owner:topic/focused-change\"' '$tmp/f47-posts'"
+git -C repos/sample remote set-url origin git@github.com:ssh-owner/sample.git
+check "two pull-request drafts for two branches both survive, and an unnamed approval names them" \
+  "just fork-draft sample pr upstream-owner/example 'Second change' '$tmp/f47-pr-body' main topic/second >/dev/null && just fork-draft sample pr upstream-owner/example 'Third change' '$tmp/f47-pr-body' main topic/third >/dev/null && [ -f brain/forks/sample/drafts/pr-topic-second.json ] && [ -f brain/forks/sample/drafts/pr-topic-third.json ] && says 'several pending pr drafts; name the branch: topic/second, topic/third' just fork-approve sample pr"
+check "each of two drafts posts on its own, head owner:branch from an ssh origin" \
+  "just fork-approve sample pr topic/third >/dev/null && just fork-approve sample pr topic/second >/dev/null && env AI_BACKBONE_FORK_FORGE='$tmp/f47-forge.py' FAKE_FORK_LOG.calls='$tmp/f47-forge-calls' FAKE_FORK_LOG.posts='$tmp/f47-posts' just fork-post sample pr topic/third && grep -q '\"head\": \"ssh-owner:topic/third\"' '$tmp/f47-posts' && ! grep -q 'ssh-owner:topic/second' '$tmp/f47-posts' && grep -q '\"number\": 42' brain/forks/sample/drafts/pr-topic-third.json && ! grep -q '\"posted\"' brain/forks/sample/drafts/pr-topic-second.json && env AI_BACKBONE_FORK_FORGE='$tmp/f47-forge.py' FAKE_FORK_LOG.calls='$tmp/f47-forge-calls' FAKE_FORK_LOG.posts='$tmp/f47-posts' just fork-post sample pr && grep -q '\"head\": \"ssh-owner:topic/second\"' '$tmp/f47-posts'"
+printf '{"kind": "pr", "target": "upstream-owner/example", "title": "Old", "body": "Old body\\n", "base": "main", "branch": "topic/old", "approved_digest": "x"}\n' > brain/forks/sample/drafts/pr.json
+check "an old single drafts/pr.json is moved once to its branch name and needs approval again" \
+  "says 'differs from the approved exact text' env AI_BACKBONE_FORK_FORGE='$tmp/f47-forge.py' FAKE_FORK_LOG.calls='$tmp/f47-forge-calls' FAKE_FORK_LOG.posts='$tmp/f47-posts' just fork-post sample pr topic/old && [ ! -e brain/forks/sample/drafts/pr.json ] && grep -q '\"head\": \"ssh-owner:topic/old\"' brain/forks/sample/drafts/pr-topic-old.json"
+git -C repos/sample remote set-url origin "$f47_origin"
+check "a worker cannot use the separate fork-push command" \
+  "says 'worker can never push' env AI_BACKBONE_FORK_WORKER=1 just fork-push sample"
+
+# Cached session summaries (task 6): one line per fork, no refresh or forge call.
+env AI_BACKBONE_FORK_FORGE="$tmp/f47-forge.py" FAKE_FORK_LOG.calls="$tmp/f47-forge-calls" just fork-refresh sample >/dev/null
+perl -pi -e 's/\"refreshed_epoch\": [0-9]+/\"refreshed_epoch\": 1/' brain/forks/sample/cache.json
+printf 'unsaved\n' >> repos/example/src/app.txt
+printf '#!/bin/sh\necho gh >> "$FAKE_FORK_NETWORK"\nexit 99\n' > "$tmp/f47-bin/gh"
+chmod +x "$tmp/f47-bin/gh"
+example_cache_was=$(cksum brain/forks/example/cache.json | awk '{print $1}')
+out=$(env -u AI_BACKBONE_OFFLINE PATH="$tmp/f47-bin:$PATH" FAKE_FORK_NETWORK="$tmp/f47-session-network" just session-start 2>&1)
+check "session-start shows one cached line per fork, with age and upstream lag" \
+  "grep -q '^Forks (cached; no network):' <<<\"\$out\" && grep -q '^example: branch main; unsaved 1; upstream ahead 1, local ahead 1; open PRs 1; review comments 3; cache just now' <<<\"\$out\" && grep -q '^sample: branch main; unsaved 0;.*cache .*d old; stale' <<<\"\$out\""
+check "the forks session summary makes no network call and does not rewrite the cache" \
+  "[ ! -e '$tmp/f47-session-network' ] && [ \"\$(cksum brain/forks/example/cache.json | awk '{print \$1}')\" = '$example_cache_was' ]"
+# A fork behind its upstream (backlog n-2e5b68). Upstream's own commits are
+# public there already, so a push reads only ours on top of them. The key is
+# put together here, so that no file of the backbone carries one.
+f47b_work="$tmp/f47b-upstream-work"
+mkdir -p "$f47b_work/src"
+git -C "$f47b_work" init -q -b main
+printf 'first\n' > "$f47b_work/src/app.txt"
+git -C "$f47b_work" add -A
+git -C "$f47b_work" commit -qm "feat: initial upstream"
+git clone -q --bare "$f47b_work" "$tmp/f47b-upstream.git"
+git clone -q --bare "$tmp/f47b-upstream.git" "$tmp/behind.git"
+f47b_key="gh""p_$(printf 'Up9%.0s' 1 2 3 4 5 6 7 8 9 10 11 12)"
+printf 'test_key = %s\n' "$f47b_key" > "$f47b_work/src/fixture-key.txt"
+git -C "$f47b_work" add -A
+git -C "$f47b_work" commit -qm "test: a fixture key of upstream's own"
+git -C "$f47b_work" push -q "$tmp/f47b-upstream.git" main
+just fork "$tmp/behind.git" "$tmp/f47b-upstream.git" >/dev/null 2>&1
+just fork-rules-ack behind >/dev/null 2>&1
+just fork-sync behind >/dev/null 2>&1
+behind_was=$(git -C "$tmp/behind.git" rev-parse main)
+printf 'ours = %s\n' "$f47b_key" > repos/behind/src/ours.txt
+git -C repos/behind add -A
+git -C repos/behind commit -q --no-verify -m "feat: our change"
+out=$(just fork-push behind 2>&1); rc=$?
+check "a fork's push range refuses our commit holding a token on top of upstream, naming our file, not upstream's, nor the value" \
+  "[ $rc -ne 0 ] && grep -q 'a GitHub token in src/ours.txt (commit ' <<<\"\$out\" && ! grep -q 'fixture-key.txt' <<<\"\$out\" && ! grep -qF '$f47b_key' <<<\"\$out\" && [ \"\$(git -C '$tmp/behind.git' rev-parse main)\" = '$behind_was' ]"
+out=$(git -C repos/behind push -q origin main 2>&1); rc=$?
+check "and the fork's pre-push hook refuses a plain git push of it the same way" \
+  "[ $rc -ne 0 ] && grep -q 'a GitHub token in src/ours.txt (commit ' <<<\"\$out\" && ! grep -q 'fixture-key.txt' <<<\"\$out\" && ! grep -qF '$f47b_key' <<<\"\$out\" && [ \"\$(git -C '$tmp/behind.git' rev-parse main)\" = '$behind_was' ]"
+git -C repos/behind reset -q --hard HEAD~1
+cp -R repos/behind "$tmp/f47b-noup"
+git -C "$tmp/f47b-noup" remote rename upstream upstream-old
+out=$(just _publish-scan "$tmp/f47b-noup" range 2>&1); rc=$?
+check "a repository with no remote named upstream is scanned as before: upstream's test key refuses it" \
+  "[ $rc -ne 0 ] && grep -q 'a GitHub token in src/fixture-key.txt (commit ' <<<\"\$out\" && ! grep -qF '$f47b_key' <<<\"\$out\""
+printf 'ours\n' > repos/behind/src/ours.txt
+git -C repos/behind add -A
+git -C repos/behind commit -q --no-verify -m "feat: our clean change"
+check "a fork behind its upstream passes the range scan with our clean commit on top of upstream's test key" \
+  "just _publish-scan repos/behind range"
+check "and fork-push sends that clean commit past the pre-push hook to our fork" \
+  "just fork-push behind && [ \"\$(git -C '$tmp/behind.git' rev-parse main)\" = \"\$(git -C repos/behind rev-parse HEAD)\" ]"
+cd "$root" || exit 1

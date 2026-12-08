@@ -1,0 +1,613 @@
+{
+ "user": {
+  "login": "our-login"
+ },
+ "notifications?all=true&per_page=50&page=1": [
+  {
+   "id": "1",
+   "unread": true,
+   "reason": "author",
+   "updated_at": "2026-12-02T15:00:00Z",
+   "last_read_at": null,
+   "subject": {
+    "title": "Keep the window size",
+    "url": "https://api.github.com/repos/upstream/widget/pulls/12",
+    "latest_comment_url": null,
+    "type": "PullRequest"
+   },
+   "repository": {
+    "full_name": "upstream/widget"
+   }
+  },
+  {
+   "id": "2",
+   "unread": true,
+   "reason": "author",
+   "updated_at": "2026-12-02T14:50:00Z",
+   "last_read_at": null,
+   "subject": {
+    "title": "A crash on start",
+    "url": "https://api.github.com/repos/upstream/widget/issues/7",
+    "latest_comment_url": null,
+    "type": "Issue"
+   },
+   "repository": {
+    "full_name": "upstream/widget"
+   }
+  },
+  {
+   "id": "3",
+   "unread": true,
+   "reason": "subscribed",
+   "updated_at": "2026-12-02T14:40:00Z",
+   "last_read_at": null,
+   "subject": {
+    "title": "Does it run on Linux?",
+    "url": "https://api.github.com/repos/our-login/tool/issues/3",
+    "latest_comment_url": null,
+    "type": "Issue"
+   },
+   "repository": {
+    "full_name": "our-login/tool"
+   }
+  },
+  {
+   "id": "4",
+   "unread": false,
+   "reason": "mention",
+   "updated_at": "2026-12-02T14:30:00Z",
+   "last_read_at": null,
+   "subject": {
+    "title": "Which API should stay?",
+    "url": "https://api.github.com/repos/upstream/widget/issues/20",
+    "latest_comment_url": null,
+    "type": "Issue"
+   },
+   "repository": {
+    "full_name": "upstream/widget"
+   }
+  },
+  {
+   "id": "5",
+   "unread": true,
+   "reason": "review_requested",
+   "updated_at": "2026-12-02T14:20:00Z",
+   "last_read_at": null,
+   "subject": {
+    "title": "Faster start",
+    "url": "https://api.github.com/repos/upstream/gadget/pulls/5",
+    "latest_comment_url": null,
+    "type": "PullRequest"
+   },
+   "repository": {
+    "full_name": "upstream/gadget"
+   }
+  },
+  {
+   "id": "6",
+   "unread": true,
+   "reason": "subscribed",
+   "updated_at": "2026-12-02T14:10:00Z",
+   "last_read_at": null,
+   "subject": {
+    "title": "Roadmap",
+    "url": "https://api.github.com/repos/upstream/widget/issues/30",
+    "latest_comment_url": null,
+    "type": "Issue"
+   },
+   "repository": {
+    "full_name": "upstream/widget"
+   }
+  },
+  {
+   "id": "7",
+   "unread": true,
+   "reason": "author",
+   "updated_at": "2026-12-02T14:00:00Z",
+   "last_read_at": null,
+   "subject": {
+    "title": "Fix a typo",
+    "url": "https://api.github.com/repos/upstream/widget/pulls/9",
+    "latest_comment_url": null,
+    "type": "PullRequest"
+   },
+   "repository": {
+    "full_name": "upstream/widget"
+   }
+  },
+  {
+   "id": "8",
+   "unread": true,
+   "reason": "ci_activity",
+   "updated_at": "2026-12-02T13:50:00Z",
+   "last_read_at": null,
+   "subject": {
+    "title": "Tests workflow run, Attempt #2 failed for fix/size branch",
+    "url": null,
+    "latest_comment_url": null,
+    "type": "CheckSuite"
+   },
+   "repository": {
+    "full_name": "upstream/widget"
+   }
+  },
+  {
+   "id": "9",
+   "unread": true,
+   "reason": "ci_activity",
+   "updated_at": "2026-12-02T13:40:00Z",
+   "last_read_at": null,
+   "subject": {
+    "title": "Tests workflow run failed for fix/size branch",
+    "url": null,
+    "latest_comment_url": null,
+    "type": "CheckSuite"
+   },
+   "repository": {
+    "full_name": "upstream/widget"
+   }
+  },
+  {
+   "id": "10",
+   "unread": true,
+   "reason": "ci_activity",
+   "updated_at": "2026-12-02T13:30:00Z",
+   "last_read_at": null,
+   "subject": {
+    "title": "Tests workflow run failed for feat branch",
+    "url": null,
+    "latest_comment_url": null,
+    "type": "CheckSuite"
+   },
+   "repository": {
+    "full_name": "our-login/tool"
+   }
+  },
+  {
+   "id": "11",
+   "unread": true,
+   "reason": "ci_activity",
+   "updated_at": "2026-12-02T13:20:00Z",
+   "last_read_at": null,
+   "subject": {
+    "title": "Lint workflow run failed for feat branch",
+    "url": null,
+    "latest_comment_url": null,
+    "type": "CheckSuite"
+   },
+   "repository": {
+    "full_name": "our-login/tool"
+   }
+  },
+  {
+   "id": "12",
+   "unread": true,
+   "reason": "author",
+   "updated_at": "2026-12-02T13:10:00Z",
+   "last_read_at": null,
+   "subject": {
+    "title": "A deleted repository",
+    "url": "https://api.github.com/repos/upstream/gone/issues/1",
+    "latest_comment_url": null,
+    "type": "Issue"
+   },
+   "repository": {
+    "full_name": "upstream/gone"
+   }
+  },
+  {
+   "id": "13",
+   "unread": false,
+   "reason": "subscribed",
+   "updated_at": "2026-12-02T13:00:00Z",
+   "last_read_at": null,
+   "subject": {
+    "title": "News already read",
+    "url": "https://api.github.com/repos/upstream/widget/issues/31",
+    "latest_comment_url": null,
+    "type": "Issue"
+   },
+   "repository": {
+    "full_name": "upstream/widget"
+   }
+  }
+ ],
+ "repos/upstream/widget/issues/12": {
+  "number": 12,
+  "title": "Keep the window size",
+  "user": {
+   "login": "our-login",
+   "type": "User"
+  },
+  "state": "open",
+  "created_at": "2026-12-02T08:00:00Z",
+  "closed_at": null,
+  "comments": 101,
+  "html_url": "https://github.com/upstream/widget/issues/12",
+  "pull_request": {
+   "merged_at": null
+  }
+ },
+ "repos/upstream/widget/issues/12/comments?per_page=100&page=2": [
+  {
+   "user": {
+    "login": "our-login",
+    "type": "User"
+   },
+   "created_at": "2026-12-02T09:00:00Z",
+   "body": "Done."
+  }
+ ],
+ "repos/upstream/widget/pulls/12/reviews?per_page=100&page=1": [
+  {
+   "user": {
+    "login": "alice",
+    "type": "User"
+   },
+   "state": "CHANGES_REQUESTED",
+   "submitted_at": "2026-12-02T15:00:00Z"
+  },
+  {
+   "user": {
+    "login": "our-login",
+    "type": "User"
+   },
+   "state": "PENDING"
+  }
+ ],
+ "repos/upstream/widget/pulls/12/comments?sort=created&direction=desc&per_page=1": [
+  {
+   "user": {
+    "login": "alice",
+    "type": "User"
+   },
+   "created_at": "2026-12-02T14:58:00Z"
+  }
+ ],
+ "repos/upstream/widget/issues/7": {
+  "number": 7,
+  "title": "A crash on start",
+  "user": {
+   "login": "our-login",
+   "type": "User"
+  },
+  "state": "open",
+  "created_at": "2026-12-02T08:00:00Z",
+  "closed_at": null,
+  "comments": 2,
+  "html_url": "https://github.com/upstream/widget/issues/7"
+ },
+ "repos/upstream/widget/issues/7/comments?per_page=100&page=1": [
+  {
+   "user": {
+    "login": "alice",
+    "type": "User"
+   },
+   "created_at": "2026-12-02T09:00:00Z"
+  },
+  {
+   "user": {
+    "login": "our-login",
+    "type": "User"
+   },
+   "created_at": "2026-12-02T10:00:00Z"
+  }
+ ],
+ "repos/our-login/tool/issues/3": {
+  "number": 3,
+  "title": "Does it run on Linux?",
+  "user": {
+   "login": "newcomer",
+   "type": "User"
+  },
+  "state": "open",
+  "created_at": "2026-12-02T14:40:00Z",
+  "closed_at": null,
+  "comments": 0,
+  "html_url": "https://github.com/our-login/tool/issues/3"
+ },
+ "repos/upstream/widget/issues/20": {
+  "number": 20,
+  "title": "Which API should stay?",
+  "user": {
+   "login": "alice",
+   "type": "User"
+  },
+  "state": "open",
+  "created_at": "2026-12-02T08:00:00Z",
+  "closed_at": null,
+  "comments": 1,
+  "html_url": "https://github.com/upstream/widget/issues/20"
+ },
+ "repos/upstream/widget/issues/20/comments?per_page=100&page=1": [
+  {
+   "user": {
+    "login": "bob",
+    "type": "User"
+   },
+   "created_at": "2026-12-02T14:30:00Z"
+  }
+ ],
+ "repos/upstream/gadget/issues/5": {
+  "number": 5,
+  "title": "Faster start",
+  "user": {
+   "login": "carol",
+   "type": "User"
+  },
+  "state": "open",
+  "created_at": "2026-12-02T14:20:00Z",
+  "closed_at": null,
+  "comments": 0,
+  "html_url": "https://github.com/upstream/gadget/issues/5",
+  "pull_request": {
+   "merged_at": null
+  }
+ },
+ "repos/upstream/gadget/pulls/5/reviews?per_page=100&page=1": [],
+ "repos/upstream/gadget/pulls/5/comments?sort=created&direction=desc&per_page=1": [],
+ "repos/upstream/widget/issues/30": {
+  "number": 30,
+  "title": "Roadmap",
+  "user": {
+   "login": "alice",
+   "type": "User"
+  },
+  "state": "open",
+  "created_at": "2026-12-02T14:10:00Z",
+  "closed_at": null,
+  "comments": 0,
+  "html_url": "https://github.com/upstream/widget/issues/30"
+ },
+ "repos/upstream/widget/issues/31": {
+  "number": 31,
+  "title": "News already read",
+  "user": {
+   "login": "alice",
+   "type": "User"
+  },
+  "state": "open",
+  "created_at": "2026-12-02T13:00:00Z",
+  "closed_at": null,
+  "comments": 0,
+  "html_url": "https://github.com/upstream/widget/issues/31"
+ },
+ "repos/upstream/widget/issues/9": {
+  "number": 9,
+  "title": "Fix a typo",
+  "user": {
+   "login": "our-login",
+   "type": "User"
+  },
+  "state": "closed",
+  "created_at": "2026-12-02T08:00:00Z",
+  "closed_at": "2026-12-02T14:00:00Z",
+  "comments": 1,
+  "html_url": "https://github.com/upstream/widget/issues/9",
+  "pull_request": {
+   "merged_at": "2026-12-02T14:00:00Z"
+  }
+ },
+ "repos/upstream/widget/issues/9/comments?per_page=100&page=1": [
+  {
+   "user": {
+    "login": "alice",
+    "type": "User"
+   },
+   "created_at": "2026-12-02T13:59:00Z",
+   "body": "Thanks!"
+  }
+ ],
+ "repos/upstream/widget/pulls/9/reviews?per_page=100&page=1": [],
+ "repos/upstream/widget/pulls/9/comments?sort=created&direction=desc&per_page=1": [],
+ "repos/upstream/widget": {
+  "full_name": "upstream/widget",
+  "default_branch": "main",
+  "permissions": {
+   "admin": false,
+   "push": false
+  }
+ },
+ "repos/our-login/tool": {
+  "full_name": "our-login/tool",
+  "default_branch": "main",
+  "permissions": {
+   "admin": true,
+   "push": true
+  }
+ },
+ "repos/upstream/widget/actions/runs?branch=fix%2Fsize&status=completed&per_page=50": {
+  "total_count": 2,
+  "workflow_runs": [
+   {
+    "id": 90,
+    "name": "Tests",
+    "event": "pull_request",
+    "status": "completed",
+    "conclusion": "success",
+    "workflow_id": 1,
+    "updated_at": "2026-12-02T13:55:00Z",
+    "html_url": "https://github.com/upstream/widget/actions/runs/90",
+    "actor": {
+     "login": "stranger",
+     "type": "User"
+    },
+    "triggering_actor": {
+     "login": "stranger",
+     "type": "User"
+    },
+    "head_repository": {
+     "full_name": "stranger/widget"
+    }
+   },
+   {
+    "id": 81,
+    "name": "Tests",
+    "event": "pull_request",
+    "status": "completed",
+    "conclusion": "failure",
+    "workflow_id": 1,
+    "updated_at": "2026-12-02T13:50:00Z",
+    "html_url": "https://github.com/upstream/widget/actions/runs/81",
+    "actor": {
+     "login": "our-login",
+     "type": "User"
+    },
+    "triggering_actor": {
+     "login": "our-login",
+     "type": "User"
+    },
+    "head_repository": {
+     "full_name": "our-login/widget"
+    }
+   }
+  ]
+ },
+ "repos/our-login/widget/branches/fix/size": {
+  "name": "fix/size"
+ },
+ "repos/upstream/widget/actions/workflows/1/runs?branch=main&status=completed&per_page=20": {
+  "total_count": 2,
+  "workflow_runs": [
+   {
+    "id": 80,
+    "name": "Tests",
+    "event": "pull_request",
+    "status": "completed",
+    "conclusion": "success",
+    "workflow_id": 1,
+    "updated_at": "2026-12-02T13:45:00Z",
+    "html_url": "https://github.com/upstream/widget/actions/runs/80",
+    "actor": {
+     "login": "stranger",
+     "type": "User"
+    },
+    "triggering_actor": {
+     "login": "stranger",
+     "type": "User"
+    },
+    "head_repository": {
+     "full_name": "stranger/widget"
+    }
+   },
+   {
+    "id": 79,
+    "name": "Tests",
+    "event": "push",
+    "status": "completed",
+    "conclusion": "failure",
+    "workflow_id": 1,
+    "updated_at": "2026-12-02T12:00:00Z",
+    "html_url": "https://github.com/upstream/widget/actions/runs/79",
+    "actor": {
+     "login": "alice",
+     "type": "User"
+    },
+    "triggering_actor": {
+     "login": "alice",
+     "type": "User"
+    },
+    "head_repository": {
+     "full_name": "upstream/widget"
+    }
+   }
+  ]
+ },
+ "repos/our-login/tool/actions/runs?branch=feat&status=completed&per_page=50": {
+  "total_count": 3,
+  "workflow_runs": [
+   {
+    "id": 72,
+    "name": "Lint",
+    "event": "push",
+    "status": "completed",
+    "conclusion": "success",
+    "workflow_id": 2,
+    "updated_at": "2026-12-02T13:35:00Z",
+    "html_url": "https://github.com/our-login/tool/actions/runs/72",
+    "actor": {
+     "login": "our-login",
+     "type": "User"
+    },
+    "triggering_actor": {
+     "login": "our-login",
+     "type": "User"
+    },
+    "head_repository": {
+     "full_name": "our-login/tool"
+    }
+   },
+   {
+    "id": 71,
+    "name": "Tests",
+    "event": "push",
+    "status": "completed",
+    "conclusion": "failure",
+    "workflow_id": 1,
+    "updated_at": "2026-12-02T13:30:00Z",
+    "html_url": "https://github.com/our-login/tool/actions/runs/71",
+    "actor": {
+     "login": "our-login",
+     "type": "User"
+    },
+    "triggering_actor": {
+     "login": "our-login",
+     "type": "User"
+    },
+    "head_repository": {
+     "full_name": "our-login/tool"
+    }
+   },
+   {
+    "id": 70,
+    "name": "Lint",
+    "event": "push",
+    "status": "completed",
+    "conclusion": "failure",
+    "workflow_id": 2,
+    "updated_at": "2026-12-02T13:20:00Z",
+    "html_url": "https://github.com/our-login/tool/actions/runs/70",
+    "actor": {
+     "login": "our-login",
+     "type": "User"
+    },
+    "triggering_actor": {
+     "login": "our-login",
+     "type": "User"
+    },
+    "head_repository": {
+     "full_name": "our-login/tool"
+    }
+   }
+  ]
+ },
+ "repos/our-login/tool/branches/feat": {
+  "name": "feat"
+ },
+ "repos/our-login/tool/actions/workflows/1/runs?branch=main&status=completed&per_page=20": {
+  "total_count": 1,
+  "workflow_runs": [
+   {
+    "id": 60,
+    "name": "Tests",
+    "event": "push",
+    "status": "completed",
+    "conclusion": "success",
+    "workflow_id": 1,
+    "updated_at": "2026-12-02T12:00:00Z",
+    "html_url": "https://github.com/our-login/tool/actions/runs/60",
+    "actor": {
+     "login": "our-login",
+     "type": "User"
+    },
+    "triggering_actor": {
+     "login": "our-login",
+     "type": "User"
+    },
+    "head_repository": {
+     "full_name": "our-login/tool"
+    }
+   }
+  ]
+ }
+}

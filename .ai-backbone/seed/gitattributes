@@ -1,0 +1,3 @@
+# Text is checked out with LF so recipes and bash never read a carriage return
+# as part of a line.
+* text=auto eol=lf

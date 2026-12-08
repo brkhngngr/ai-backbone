@@ -1,0 +1,47 @@
+# {{project}}
+
+Rules for every coding agent and every person who works in this repository.
+`CLAUDE.md` and `GEMINI.md` only point here. Longer guidance lives in `docs/`
+and is linked from here, not copied.
+
+## Purpose
+
+<!-- fill: purpose, in three lines: what this project is, who it is for, what it is not -->
+
+## Layout
+
+<!-- fill: layout, one line per top folder -->
+
+| Folder | What it holds |
+|---|---|
+| `docs/` | public documentation; `docs/ARCHITECTURE.md` is the map of the code |
+| `.github/` | CI, the pull request template and the issue templates |
+
+## Commands
+
+Two commands, the same two that CI runs:
+
+| What | Command |
+|---|---|
+| Fast tests, while you work and before every commit | `{{fast}}` |
+| The full gate, before every pull request | `{{gate}}` |
+
+A change is done when the full gate is green.
+
+## Skills
+
+Recipes for agents live in `skills/<name>/SKILL.md`, one folder each. Every one
+is listed here, so an agent that loads no skills still finds them.
+
+<!-- fill: one line per skill in skills/, or "None yet." -->
+
+## Conventions
+
+<!-- fill: conventions: naming, errors, commit style, where generated files go -->
+
+## Never
+
+- Never add a dependency without saying why in the pull request.
+- Never hand-edit a generated file; change its source and generate it again.
+- Never commit secrets, tokens or private keys.
+- Never push to `main`; open a pull request.
