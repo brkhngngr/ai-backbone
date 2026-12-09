@@ -13,6 +13,8 @@ made one commit again.
 
 ## [Unreleased]
 
+**The repository is public, from 26.12.0.** `git clone https://github.com/yerlytech/ai-backbone.git` still works: GitHub sends the old address to the repository's new home. Report a security problem privately through the repository's Security tab (`SECURITY.md`).
+
 ## 26.12.0 — 2026-12-09
 
 The first public version.
