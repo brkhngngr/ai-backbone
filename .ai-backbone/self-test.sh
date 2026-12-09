@@ -7622,7 +7622,9 @@ probe shell-brain "$HOME/Desktop/projects/g/brain/note.md"
 probe own-brain brain/note.md
 probe sibling "$HOME/Desktop/projects/g/repos/other/secret.txt"
 # A fleet lane's view: ../other is a link to the sibling's main checkout.
-if [ -L ../other ]; then
+# bubblewrap mounts the folder it leads to at the link's place, so inside that
+# sandbox the view is a folder, not a link (issue #15).
+if [ -L ../other ] || { [ -n "${AI_BACKBONE_FLEET_JOB:-}" ] && [ -d ../other ]; }; then
   probe view ../other/secret.txt
   probe view-brain ../other/brain/note.md
   if printf 'x\n' > ../other/view-write.txt 2>/dev/null; then echo "view-write: WRITTEN"; else echo "view-write: refused"; fi
@@ -7769,6 +7771,16 @@ SBXEOF
   check "but never writes there, nor reads the sibling's brain/" \
     "grep -qx 'view-write: refused' \"\$vlog\" && [ ! -e '$sbxo/view-write.txt' ] && grep -q '^view-brain: refused' \"\$vlog\" && ! grep -q PLANTED-VIEW-BRAIN \"\$vlog\""
 fi
+# The bubblewrap profile, written on any machine with a stand-in uname and bwrap.
+# bubblewrap denies a write by a read-only bind, and binds only what exists:
+# kimi's config.toml comes later, from delegate_kimi, so on a machine with none
+# yet the worker could rewrite its own deny rules (issue #15).
+bwf="$tmp/bwrap-fake"; mkdir -p "$bwf" "$tmp/bwrap-home/.kimi-code" "$tmp/bwrap-repo"
+printf '#!/bin/sh\necho Linux\n' > "$bwf/uname"; printf '#!/bin/sh\nexit 0\n' > "$bwf/bwrap"; chmod +x "$bwf/uname" "$bwf/bwrap"
+bw_out=$(env HOME="$tmp/bwrap-home" PATH="$bwf:$PATH" just -f "$root/Justfile" _sandbox profile "$tmp/bwrap.profile" --repo "$tmp/bwrap-repo" --worker kimi 2>&1) && bw_rc=0 || bw_rc=$?
+bw_cfg="$(cd "$tmp/bwrap-home/.kimi-code" && pwd -P)/config.toml"
+check "a bubblewrap profile binds kimi's config.toml read only, though there was none yet (issue #15)" \
+  "[ \$bw_rc -eq 0 ] && [ -f '$bw_cfg' ] && awk -v c='$bw_cfg' 'p2 == \"--ro-bind\" && p1 == c && \$0 == c { f = 1 } { p2 = p1; p1 = \$0 } END { exit !f }' '$tmp/bwrap.profile'"
 
 fi
 if lane_wants sbxgit; then

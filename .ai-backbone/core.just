@@ -4223,7 +4223,16 @@ _sandbox *args:
         find "$repo" -maxdepth 4 \( -name .git -o -name node_modules -o -name target \) -prune -o -type d -name brain -print 2>/dev/null | while IFS= read -r p; do
           printf '%s\n' --tmpfs "$p"
         done
-        for p in ${deny_write[@]+"${deny_write[@]}"}; do c=$(canon "$p"); [ -e "$c" ] && printf '%s\n' --ro-bind "$c" "$c"; done
+        # bubblewrap binds only what exists, and a read-only bind is the deny. A
+        # path missing now is made empty first: kimi's config.toml is written by
+        # delegate_kimi after this profile, so on a machine with none yet the
+        # worker could rewrite its own deny rules, and the self-test's kimi
+        # check went red on the first Linux runner with bubblewrap (issue #15).
+        for p in ${deny_write[@]+"${deny_write[@]}"}; do
+          c=$(canon "$p")
+          [ -e "$c" ] || { mkdir -p "$(dirname "$c")" && : > "$c"; } 2>/dev/null || true
+          [ -e "$c" ] && printf '%s\n' --ro-bind "$c" "$c"
+        done
         # A view: the folder the link leads to, read only, at the link's place; its
         # brain/ and .env files hidden. Not measured: no bubblewrap on this Mac.
         for p in ${views[@]+"${views[@]}"}; do
