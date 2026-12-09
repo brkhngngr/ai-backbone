@@ -1228,6 +1228,33 @@ _vault-hooks:
       fi
     fi
 
+# prek's hooks as files in the hooks folder git reads (the main checkout's
+# .git/hooks/, from a linked worktree too), never as a registration in git's
+# config. prek 0.6.1 on git 2.54 or newer registers them in .git/config
+# (hook.prek-managed-<type>.command, prek.managedhook naming each type;
+# measured on prek 0.6.1 and git 2.56.1). There doctor, template-update and
+# every check of .git/hooks/ find nothing, a delegate job's core.hooksPath
+# cannot switch them off, and the registration travels with .git into a
+# shell's repo/, where prek finds no config and refuses every commit. setup.sh
+# installs the newest prek, so a fresh machine met this first: the self-test of
+# a clean GitHub runner went red (issue #15). --git-dir names the folder; a
+# registration an earlier install left is removed first, or git would run each
+# hook twice. Removed with git itself, so a prek without "uninstall --scope"
+# (0.6.0) still clears what a newer one wrote. Run in the repository.
+[positional-arguments]
+_prek-hooks *types:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    [ $# -gt 0 ] || set -- pre-commit commit-msg
+    for t in $(git config --get-all prek.managedhook 2>/dev/null || true); do
+      git config --remove-section "hook.prek-managed-$t" 2>/dev/null || true
+    done
+    git config --unset-all prek.managedhook 2>/dev/null || true
+    args=()
+    for t in "$@"; do args+=(-t "$t"); done
+    gd=$(git rev-parse --path-format=absolute --git-common-dir)
+    prek install --git-dir "$gd" "${args[@]}" 2>/dev/null || prek install "${args[@]}"
+
 # In a group or forks shell this also puts the shell's hooks in every repository
 # under repos/ — gitleaks on the staged files and the commit-message check, plus
 # the repository's own prek hooks when it carries a .pre-commit-config.yaml —
@@ -1268,8 +1295,8 @@ hooks-install name="":
     # before every push (a Flutter project, 2026-09-23). The seed config carries that hook
     # commented out; git runs it only once its shim is in .git/hooks/.
     push=$(just _push-stage)
-    if [ -n "$push" ]; then prek install -t pre-commit -t commit-msg -t pre-push
-    else prek install -t pre-commit -t commit-msg; fi
+    if [ -n "$push" ]; then just _prek-hooks pre-commit commit-msg pre-push
+    else just _prek-hooks pre-commit commit-msg; fi
     if [ -n "$added" ]; then echo "$added"; fi
     # Fetch now what the hooks run, rather than inside the first save. Where it is
     # already there this takes a hundredth of a second and says nothing (measured
@@ -7625,8 +7652,8 @@ template-update to="":
     done < <(just _manifest "$man" project)
     [ -n "$tmp" ] && rm -rf "$tmp"
     if command -v prek >/dev/null 2>&1 && [ -n "$(just _is-repo)" ]; then
-      if [ -n "$(just _push-stage)" ]; then prek install -t pre-commit -t commit-msg -t pre-push >/dev/null 2>&1 || true
-      else prek install -t pre-commit -t commit-msg >/dev/null 2>&1 || true; fi
+      if [ -n "$(just _push-stage)" ]; then just _prek-hooks pre-commit commit-msg pre-push >/dev/null 2>&1 || true
+      else just _prek-hooks pre-commit commit-msg >/dev/null 2>&1 || true; fi
     fi
     echo
     # The subagent-cap hook (spec 014) reaches a project made before it existed

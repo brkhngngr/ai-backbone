@@ -907,6 +907,14 @@ check "what python leaves behind is never saved"      "[ -z \"\$(git status --po
 # maintainer's machine the two holders are the same name (spec 051).
 check "LICENSE names whoever made the project"        "[ \"\$(sed -n 's/^Copyright (c) [0-9]* //p' LICENSE)\" = \"\$(git config user.name)\" ]"
 check "both git hooks installed"                      "[ -f .git/hooks/pre-commit ] && [ -f .git/hooks/commit-msg ]"
+# prek 0.6.1 on git 2.54 or newer registers its hooks in git's config instead of
+# writing them (issue #15). A registration shaped as it writes one, whose command
+# refuses, is replaced by the files: nothing runs twice, nothing stale refuses.
+git config hook.prek-managed-pre-commit.event pre-commit
+git config hook.prek-managed-pre-commit.command 'echo a stale registration; exit 1'
+git config --add prek.managedhook pre-commit
+check "hooks-install turns a prek registration in git's config into hook files (issue #15)" \
+  "just hooks-install >/dev/null 2>&1 && [ -z \"\$(git config --get-all prek.managedhook)\" ] && ! git config --get-regexp '^hook\\.prek-managed-' && [ -f .git/hooks/pre-commit ] && [ -f .git/hooks/commit-msg ]"
 check "plain just shows the save command"             "says 'just save' just"
 check "save on a clean tree is calm"                  "says 'Nothing new to save|yeni bir şey yok' just save x"
 check "spec name becomes a slug"                      "just spec 'İlk Fikir' && [ -f docs/specs/001-ilk-fikir.md ]"
@@ -4059,14 +4067,16 @@ rm -f Cargo.toml stack.just
 fp="$tmp/s15-prek"; mkdir -p "$fp"
 printf '#!/bin/sh\necho "$*" >> "%s/calls"\nexit 0\n' "$fp" > "$fp/prek"; chmod +x "$fp/prek"
 prek_hooks() { rm -f "$fp/calls"; PATH="$fp:$PATH" just hooks-install; }
+# Named with --git-dir, so prek writes files there (issue #15).
+fp_gd=$(git rev-parse --path-format=absolute --git-common-dir)
 check "the seed config carries a pre-push just test hook, commented out" "grep -qx '  #       entry: just _test-if-any' '$root/.ai-backbone/seed/pre-commit-config.yaml' && grep -qx '  #       stages: \[pre-push\]' .pre-commit-config.yaml && [ -z \"\$(just _push-stage)\" ]"
-check "hooks-install without a pre-push stage installs pre-commit and commit-msg only" "prek_hooks && grep -qx 'install -t pre-commit -t commit-msg' '$fp/calls' && ! grep -q 'pre-push' '$fp/calls'"
+check "hooks-install without a pre-push stage installs pre-commit and commit-msg only" "prek_hooks && grep -qxF \"install --git-dir \$fp_gd -t pre-commit -t commit-msg\" '$fp/calls' && ! grep -q 'pre-push' '$fp/calls'"
 perl -pi -e 's/^  # (?=- repo: local$|  hooks:$|    - id: tests$|      [a-z_]+: )/  /' .pre-commit-config.yaml
 check "uncommented, the config has a pre-push stage"   "[ \"\$(just _push-stage)\" = yes ] && { ! command -v prek >/dev/null || prek validate-config .pre-commit-config.yaml >/dev/null 2>&1; }"
 out=$(prek_hooks 2>&1)
-check "and hooks-install installs it, and says so"      "grep -qx 'install -t pre-commit -t commit-msg -t pre-push' '$fp/calls' && grep -q 'pre-push ones before every push' <<<\"\$out\""
+check "and hooks-install installs it, and says so"      "grep -qxF \"install --git-dir \$fp_gd -t pre-commit -t commit-msg -t pre-push\" '$fp/calls' && grep -q 'pre-push ones before every push' <<<\"\$out\""
 rm -f "$fp/calls"; PATH="$fp:$PATH" just template-update >/dev/null 2>&1
-check "template-update installs the push stage too, when the config has one" "grep -qx 'install -t pre-commit -t commit-msg -t pre-push' '$fp/calls'"
+check "template-update installs the push stage too, when the config has one" "grep -qxF \"install --git-dir \$fp_gd -t pre-commit -t commit-msg -t pre-push\" '$fp/calls'"
 rm -f .git/hooks/pre-push
 check "doctor says when git will not run a pre-push hook the config has" "says 'has a pre-push hook and git will not run it -> just hooks-install' repo_doctor"
 touch .git/hooks/pre-push
