@@ -295,7 +295,7 @@ the maintainer asked: the WSL2 measurement first, then the good first issues.
       in `docs/specs/051/issues/` ("Issue drafts" above). Checked with
       `git log` per commit named and `grep -c "^- \[ \]" docs/backlog.md`
       (52 open before, 45 after); `just self-test` at the end.*
-- [ ] The opening day, the maintainer's: `just release`, the one commit, the
+- [x] The opening day, the maintainer's: `just release`, the one commit, the
       push, `checks.yml` green on both systems, the tag, the issues. The one
       commit carries `.ai-backbone/project.toml` without its `[backbone]`
       table (`publish = false`): with it, no clone fetches a new version and
@@ -303,6 +303,13 @@ the maintainer asked: the WSL2 measurement first, then the good first issues.
       same way and checks that `just _backbone-publish .` says `yes` in the clone.
       The released version's CHANGELOG section opens with up to ten one-line
       highlights; the long entries stay below them as the record.
+      *2026-12-09: 26.12.0 cut by hand (line 1 of core.just, CHANGELOG with ten
+      highlights); the one commit 4266e77 without the `[backbone]` table, gitleaks
+      8.30.1 on it: no leak; `main`, `cloud` and the tag v26.12.0 replaced by the
+      maintainer; the repository public, private vulnerability reporting on,
+      Actions turned on. The clone address stays the old one, which GitHub
+      redirects: the new organisation's name is also a project's name next to
+      the backbone on the maker's machine. Issues: below, after `checks.yml`.*
 
 ## Trace scan (2026-12-03)
 
