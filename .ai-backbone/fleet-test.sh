@@ -742,6 +742,29 @@ check "a pool with provider none is never held, not even by a hold left in its s
 printf 'not json\n' > "$fl/usage-alpha-id.json"
 flq govern > /dev/null 2>&1
 check "a reading that fails is said once, and the pool falls back to its slots" "grep -q 'QUOTA-UNREAD alpha the usage is not JSON' '$fl/qlogs/fleet.log' && [ \"\$(flq _room alpha)\" = 1 ]"
+
+# The built-in provider claude: Claude Code's own meter, refreshed by `claude -p /usage`, read
+# from the config of a stand-in claude (its own folder, so no other check meets it).
+mkdir -p "$fl/ccbin" "$fl/cc"
+cat > "$fl/ccbin/claude" <<'EOF'
+#!/bin/sh
+echo "$*" >> "$FL/claude.log"
+[ ! -f "$FL/claude-meter.json" ] || cp "$FL/claude-meter.json" "$CLAUDE_CONFIG_DIR/.claude.json"
+EOF
+chmod +x "$fl/ccbin/claude"
+sed -e 's/^PROVIDER_alpha=.*/PROVIDER_alpha=claude/' -e "s#^LOG_DIR=.*#LOG_DIR=\"$fl/cclogs\"#" "$fl/quota.conf" > "$fl/quota-cc.conf"
+flc() { env FLEET_HOME="$fl/cchome" FLEET_CONF="$fl/quota-cc.conf" FLEET_DELEGATE="$fl/delegate" FL="$fl" CLAUDE_CONFIG_DIR="$fl/cc" PATH="$fl/ccbin:$fl/devbin:$PATH" bash "$fleet_sh" "$@"; }
+fl_meter() {  # fetched-at seconds: Claude Code's meter, 90.4% of the short window and 19.6% of the long used
+  printf '{"cachedUsageUtilization":{"fetchedAtMs":%s000,"utilization":{"five_hour":{"utilization":90,"utilization_precise":90.4,"resets_at":"2030-01-01T02:00:00+00:00"},"seven_day":{"utilization":20,"utilization_precise":19.6,"resets_at":"2030-01-02T00:00:00.958286+00:00"}}}}\n' "$1" > "$fl/claude-meter.json"
+}
+fl_meter "$(date +%s)"
+flc govern > /dev/null 2>&1
+check "provider claude asks Claude Code for /usage, no prompt, and reads its meter in CodexBar's shape" \
+  "[ \"\$(cat '$fl/claude.log')\" = '-p /usage' ] && grep -q '\"usedPercent\": 90.4' '$fl/cchome/quota/alpha.json' && grep -qx 'state=HOLD' '$fl/cchome/quota/alpha.state'"
+fl_meter 1000
+flc govern > /dev/null 2>&1
+check "a meter older than 20 minutes is no reading, and QUOTA-UNREAD says how old" \
+  "grep -qE 'QUOTA-UNREAD alpha claude failed \(exit 1\): Claude Code.s usage meter is [0-9]+ min old' '$fl/cclogs/fleet.log' && grep -qx 'state=UNREAD' '$fl/cchome/quota/alpha.state'"
 suite_stop "$fl_busy"; rm -f "$fq/run/alpha--busy"
 
 

@@ -297,6 +297,7 @@ governor never stops a running job; it only holds new starts back.
 |---|---|
 | `none`, or unset | nothing: the pool has no quota rule and is never held |
 | `codexbar <id>` | `codexbar usage --provider <id> --json` (CodexBar, macOS) |
+| `claude` | Claude Code's own usage meter, on any system Claude Code runs on: `claude -p /usage` refreshes it without a model call, then `~/.claude.json` (`$CLAUDE_CONFIG_DIR/.claude.json` when set) is read; a meter older than 20 minutes is no reading |
 
 The forecast reads, from the first entry's `usage`, two windows with a
 `usedPercent` and a `resetsAt`: the short one (about five hours) and the long
