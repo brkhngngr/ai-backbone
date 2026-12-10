@@ -1,6 +1,6 @@
 ---
 name: design
-description: The design principles every project built on ai-backbone follows - boundaries, a pure core, types that refuse bad states, money and numbers, invariants, errors, retries and idempotency, concurrency, limits and their override, secrets, dependencies, data, doors, interfaces and tests, the screenshot review a UI change needs, visual quality without the generic AI look - and the Rust review checklist. Use when writing a spec's design, building a module, changing how two parts talk, reviewing a diff, or running the audit's design lens.
+description: The design principles every project built on ai-backbone follows - boundaries, a pure core, types that refuse bad states, money, invariants, errors and retries, concurrency, limits, secrets, dependencies, data, doors, interfaces and tests, a UI change's screenshot review and visual quality - and the Rust review checklist. Use when writing a spec's design, building a module, changing how two parts talk, reviewing a diff, or running the audit's design lens.
 ---
 
 # Design
