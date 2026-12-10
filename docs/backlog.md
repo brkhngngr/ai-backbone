@@ -205,3 +205,4 @@ project's name: the backbone is public and knows no project (spec 024). A
 - [ ] 2026-12-10, n-9fd1f3: core.just: over unpublished work
 - [ ] 2026-12-10, n-6363e2: core.just: onto no branch
 - [ ] 2026-12-11, n-88b5ac: core.just: to cloud
+- [ ] 2026-12-11, n-f31755: core.just: told so
