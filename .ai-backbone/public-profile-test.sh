@@ -280,7 +280,7 @@ out=$(just publish shell 2>&1); rc=$?
 check "a secret committed in the group shell is still refused" \
   "[ $rc -ne 0 ] && grep -qF 'a GitHub token in shell-key.txt' <<<\"\$out\" && [ \"\$(lks_shell \"$lks_branch\")\" = '$lks_was' ]"
 git reset -q --hard HEAD~1
-sed -i 's/^visibility = "private"$/visibility = "public"/' .ai-backbone/project.toml
+sed -i.bak 's/^visibility = "private"$/visibility = "public"/' .ai-backbone/project.toml && rm -f .ai-backbone/project.toml.bak
 git add -f .ai-backbone/project.toml
 git commit -q --no-verify -m "chore: the shell is marked public"
 out=$(just publish shell 2>&1); rc=$?
