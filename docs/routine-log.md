@@ -171,3 +171,4 @@ prints the last two lines here in the backbone. A report, never an order.
 - 2026-12-10 gate: cloud not promoted — the checks ended failure: suite (ubuntu-latest) failure FAIL: a dispatched job shows under Running in the status page;and just fleet, the recipe, shows it under Running too;it was gated and merged: main holds its commit, ACCEPTED came after the gate;and the status page then shows it done, nothing running; suite (macos-latest) cancelled;
 - 2026-12-10 gate: cloud not promoted — the checks ended failure: suite (macos-latest) cancelled;
 - 2026-12-10 gate: cloud not promoted — the checks ended failure: suite (ubuntu-latest) failure FAIL: the opencode service a delegate run started is stopped by its PID, and the report names it (n-; suite (macos-latest) failure FAIL: the listeners inside a folder are named with their port, and only those;
+- 2026-12-10 gate: cloud not promoted — the checks ended failure: suite (macos-latest) cancelled;
