@@ -253,4 +253,34 @@ git -C repos/lkp rm -qr .claude NOTES.md; git -C repos/lkp commit -q --no-verify
 out=$(just _public-ready lkp 2>&1); rc=$?
 check "the check before turning public reads the history a private remote already has" \
   "[ $rc -ne 0 ] && grep -q '  machine-path in NOTES.md (commit ' <<<\"\$out\""
+# The group shell's own repository is private whatever its files are: the
+# backbone and .claude/ are what it exists to hold, so only secrets and private
+# names are read, as for any push (docs/shells.md). A repos/<name> registered
+# public keeps the whole check.
+printf 'layout = "group"\n\n[repos.lks]\nkind = "own"\nvisibility = "public"\nremote = "../lks.git"\n' > .ai-backbone/project.toml
+git init -q --bare -b main "$tmp/lks.git"; git init -q -b main repos/lks
+git -C repos/lks remote add origin "$tmp/lks.git"
+mkdir -p repos/lks/.claude && printf '{}\n' > repos/lks/.claude/settings.json
+( cd repos/lks && git add -A && git commit -q --no-verify -m "feat: lks" )
+git init -q --bare -b main "$tmp/lk-shell.git"
+git remote get-url origin >/dev/null 2>&1 && git remote set-url origin "$tmp/lk-shell.git" || git remote add origin "$tmp/lk-shell.git"
+mkdir -p .claude && printf '{}\n' > .claude/settings.json
+git add -f .ai-backbone .claude/settings.json AGENTS.md
+git commit -q --no-verify -m "chore: the shell holds the backbone"
+lks_shell() { git -C "$tmp/lk-shell.git" rev-parse -q --verify "$1" 2>/dev/null || echo none; }
+lks_branch=$(git symbolic-ref --short HEAD)
+out=$(just publish shell 2>&1); rc=$?
+check "a group shell publishes its own .ai-backbone/, .claude/ and AGENTS.md to its private remote" \
+  "[ $rc -eq 0 ] && [ \"\$(lks_shell \"$lks_branch\")\" = \"\$(git rev-parse HEAD)\" ] && ! grep -qF 'backbone-entry' <<<\"\$out\""
+printf 'key = "%s"\n' "gh""p_$(printf 'a1%.0s' $(seq 20))" > shell-key.txt
+git add -f shell-key.txt && git commit -q --no-verify -m "chore: a key"
+lks_was=$(lks_shell "$lks_branch")
+out=$(just publish shell 2>&1); rc=$?
+check "a secret committed in the group shell is still refused" \
+  "[ $rc -ne 0 ] && grep -qF 'a GitHub token in shell-key.txt' <<<\"\$out\" && [ \"\$(lks_shell \"$lks_branch\")\" = '$lks_was' ]"
+git reset -q --hard HEAD~1
+out=$(just publish lks 2>&1); rc=$?
+check "a repos/<name> registered public that tracks .claude/ is still refused with backbone-entry" \
+  "[ $rc -ne 0 ] && grep -qF '  backbone-entry in .claude/settings.json' <<<\"\$out\" && [ \"\$(git -C '$tmp/lks.git' rev-parse -q --verify main || echo none)\" = none ]"
+
 fi

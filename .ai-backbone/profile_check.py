@@ -43,8 +43,8 @@ Callers: `just repo-check` (groups.py, the files of the working tree),
 no ref of origin has) and for the hooks the shell writes into the repository
 (push: what a push sends; staged: what a commit adds). It prints one line
 per hit, the kind, a tab and the place, never the matched text. A forks
-shell, a fork or the backbone inside a group, and public_check = false are
-exempt, as for repo-check.
+shell, a fork or the backbone inside a group, the shell's own repository, and
+public_check = false are exempt, as for repo-check.
 
 A group repository registered with visibility = "private" is checked for private
 names only. What a push sends is let through on that word only when the real
@@ -393,6 +393,8 @@ def exempt(root, repo):
         return "not a shell's public repository"
     if config.get("public_check") is False:
         return "public_check = false"
+    if repo == root:
+        return "the shell's own private repository"
     if layout == "group":
         table = registered(root, repo)
         if table.get("kind") in ("fork", "backbone"):

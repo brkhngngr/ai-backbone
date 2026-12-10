@@ -81,8 +81,9 @@ a plain `git push` for what it sends, and `just publish` reads it again
 after a `git commit --no-verify`. There is no allow-list: a README that
 names a machine path in an example is changed in the project. A leak in a
 commit not yet public stays refused after a later commit deletes it, as a
-secret does. A forks shell, a fork or the backbone in a group, and
-`public_check = false` are exempt. The lists live in one file,
+secret does. A forks shell, a fork or the backbone in a group, the group
+shell's own repository (it exists to hold the backbone files; `just publish shell`
+reads it for secrets and private names only), and `public_check = false` are exempt. The lists live in one file,
 `.ai-backbone/profile_check.py`, which `just repo-check` reads too.
 
 A group repository registered with `visibility = "private"` may hold the first
