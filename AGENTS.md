@@ -67,11 +67,11 @@ Never mix the two.
   `docs/specs/` (`just spec <name>`). No code until the maintainer says approved.
 - **Docs follow code.** If a change alters something `docs/` describes, update
   `docs/` in the same session. Stale docs are a bug.
-- When `WORKER` is `claude`, `opencode`, `agy` or `kimi`, manage and write no product code. One task with `just delegate`, then the report, then accept, fix or drop. `just publish` and a release stay here. Two failed tries go to the maintainer. Unset, `off`, or not installed: do the work.
+- When `WORKER` is `claude`, `opencode`, `agy` or `kimi`, manage and write no product code: reading reports costs a fraction of building. One task with `just delegate`, then the report, then accept, fix or drop. `just publish` and a release stay here. Two failed tries go to the maintainer. Unset, `off`, or not installed: do the work.
 - **Audit at the end of a phase**, with the maintainer's approval, and again
-  before publishing or releasing. Many lenses, every finding argued by three
-  skeptics before the maintainer reads it (the `audit` skill). Never on a
-  commit. An audit reads code: run the thing too.
+  before publishing or releasing. Many lenses, every finding verified before the
+  maintainer reads it (the `audit` skill). Never on a commit. An audit reads
+  code: run the thing too.
 
 ## 4. Reading the codebase
 
@@ -94,7 +94,7 @@ Do not read the whole codebase. Use the map.
 | `.agents/skills/` | reusable agent skills, the design skill, and team roles (SKILL.md standard). `.claude/skills/` holds generated copies of them. |
 | `brain/` | private vault, in `brain_lang`, never committed |
 | `.ai-backbone/` | **owned by the backbone.** `just template-update` writes here and to nothing of yours. Never edit. |
-| `.references/` | **READ ONLY.** Other people's repos and old versions of yours. Never write. `just ref-add <url> "why"` adds one. |
+| `.references/` | read only: other people's repos and old versions of yours. `just ref-add <url> "why"` adds one. |
 | `.archive/` | retired but kept. Do not read unless asked. |
 | `.github/copilot-instructions.md` | **generated from this file** for the tools in §0. Never edit it. |
 | `.junie/guidelines.md` | **generated from this file** for the tools in §0. Never edit it. |
