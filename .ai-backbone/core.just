@@ -4712,9 +4712,9 @@ delegate-accept branch="":
             exit 1
           fi
           sign_rb=$(git -C "$sign_dir" rev-parse --git-path rebase-merge)
-          case "$sign_rb" in /*) ;; *) sign_rb="$sign_dir/$sign_rb" ;; esac
+          case "$sign_rb" in /*|[A-Za-z]:*) ;; *) sign_rb="$sign_dir/$sign_rb" ;; esac
           sign_ra=$(git -C "$sign_dir" rev-parse --git-path rebase-apply)
-          case "$sign_ra" in /*) ;; *) sign_ra="$sign_dir/$sign_ra" ;; esac
+          case "$sign_ra" in /*|[A-Za-z]:*) ;; *) sign_ra="$sign_dir/$sign_ra" ;; esac
           if [ -d "$sign_rb" ] || [ -d "$sign_ra" ]; then
             git_nhC "$sign_dir" rebase --abort >/dev/null 2>&1 || true
             echo "refuses: could not sign"
@@ -8898,7 +8898,7 @@ backbone-note text:
     # One at a time in that clone, with `_backbone-level` (its comment says what
     # two at once did). A lock older than ten minutes belongs to a run that died.
     if [ -n "$isrepo" ]; then
-      gd=$(git -C "$src" rev-parse --git-dir 2>/dev/null); case "$gd" in /*) ;; *) gd="$src/$gd" ;; esac
+      gd=$(git -C "$src" rev-parse --git-dir 2>/dev/null); case "$gd" in /*|[A-Za-z]:*) ;; *) gd="$src/$gd" ;; esac
       lock="$gd/backbone-level.lock"; n=0
       until mkdir "$lock" 2>/dev/null; do
         find "$lock" -maxdepth 0 -mmin +10 -exec rmdir {} \; 2>/dev/null || true
@@ -10177,7 +10177,7 @@ _backbone-level src who="Backbone":
     [ "$(just _backbone-publish "$src")" = no ] && exit 0
     if [ "$who" = GitHub ]; then loud=1; place="here"; stale=""
     else loud=""; place="in $src"; stale=" Until an agent clears it, what this project is compared with may be old."; fi
-    gd=$(g rev-parse --git-dir 2>/dev/null); case "$gd" in /*) ;; *) gd="$src/$gd" ;; esac
+    gd=$(g rev-parse --git-dir 2>/dev/null); case "$gd" in /*|[A-Za-z]:*) ;; *) gd="$src/$gd" ;; esac
     # One at a time. Two sessions starting together (several agents of one
     # workflow each run session-start) rebased the same clone at once: measured,
     # that leaves a staged deletion of the newest note, or a note committed on a
@@ -10525,9 +10525,9 @@ _notes-send src:
     src="$1"
     g() { git -C "$src" "$@"; }
     g rev-parse --git-dir >/dev/null 2>&1 || exit 0
-    gd=$(g rev-parse --git-dir 2>/dev/null); case "$gd" in /*) ;; *) gd="$src/$gd" ;; esac
+    gd=$(g rev-parse --git-dir 2>/dev/null); case "$gd" in /*|[A-Za-z]:*) ;; *) gd="$src/$gd" ;; esac
     box=$(g rev-parse --git-path ai-backbone-notes-outbox 2>/dev/null) || exit 0
-    case "$box" in /*) ;; *) box="$src/$box" ;; esac
+    case "$box" in /*|[A-Za-z]:*) ;; *) box="$src/$box" ;; esac
     refused="${box%-outbox}-refused"
     # [backbone] publish = false: no note reaches GitHub, and nothing here
     # fetches or pushes. A note written now is already in docs/backlog.md;
