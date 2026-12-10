@@ -424,6 +424,13 @@ g48add="$tmp/g48-add"
 ( cd "$root" && just new-project "$g48add" en ) >/dev/null 2>&1
 g48add_real=$(cd "$g48add" && pwd -P)
 mkdir -p "$g48add/docs/specs" "$g48add/docs/adr" "$g48add/brain/01-journal" "$g48add/.github/workflows" "$tmp/g48-add-home/Library/LaunchAgents"
+# The stand-in home keeps this machine's prek store, as a person's home does. A
+# fresh runner has no gitleaks on the PATH, only the one prek built under
+# ~/.cache/prek, and the group hook looks there by $HOME: with an empty home it
+# found none and refused every strip commit, so each group-add --apply went back
+# (issue #15). A Mac with gitleaks from Homebrew never saw it.
+mkdir -p "$tmp/g48-add-home/.cache"
+ln -s "${PREK_HOME:-$HOME/.cache/prek}" "$tmp/g48-add-home/.cache/prek"
 cat >> "$g48add/Justfile" <<'EOF'
 test:
 	@printf 'project tests\n'
@@ -664,10 +671,18 @@ git -C "$g48local" commit -qm 'feat: local project'
 printf 'local scratch\n' > "$g48local/scratch.txt"
 mkdir -p "$g48local/docs/adr"
 printf 'local-only decision\n' > "$g48local/docs/adr/0001-local.md"
+# A registration prek 0.6.1 left in git's config moves with .git into
+# repos/<name>/, which keeps no prek config, and there it would refuse the strip
+# commit (issue #15). This one refuses the way prek did.
+git -C "$g48local" config hook.prek-managed-pre-commit.event pre-commit
+git -C "$g48local" config hook.prek-managed-pre-commit.command 'echo "error: No prek configuration found"; exit 1'
+git -C "$g48local" config --add prek.managedhook pre-commit
 local_apply_rc=0
 HOME="$tmp/g48-add-home" GROUP_ADD_TEST_LOG="$tmp/g48-local-test.log" just group-add "$g48local" --apply > "$tmp/g48-local-apply.out" 2>&1 || local_apply_rc=$?
 check "group-add apply moves a project with no remote and tests its new location" \
   "[ \$local_apply_rc -eq 0 ] && [ ! -e '$g48local' ] && [ -f repos/g48-local/app.txt ] && [ -f docs/specs/g48-local/001-local.md ] && [ -f repos/g48-local/docs/adr/0001-local.md ] && git -C repos/g48-local ls-files --error-unmatch docs/adr/0001-local.md >/dev/null && [ \"\$(cat '$tmp/g48-local-test.log')\" = \"\$(printf '$g48local_real\\n$g48_real/repos/g48-local')\" ] && grep -qF 'Way back: move $g48_real/repos/g48-local back to $g48local_real' '$tmp/g48-local-apply.out'"
+check "a prek registration in a moved project's git config is kept aside, not run in repos/<name>/ (issue #15)" \
+  "[ -z \"\$(git -C repos/g48-local config --get-all prek.managedhook)\" ] && ! git -C repos/g48-local config --get-regexp '^hook\\.prek-managed-' >/dev/null"
 check "a local move keeps copied scratch files only in the private shell" \
   "[ ! -e repos/g48-local/scratch.txt ] && grep -qx 'local scratch' brain/g48-local/local/scratch.txt && ! git -C repos/g48-local ls-files --error-unmatch scratch.txt >/dev/null 2>&1"
 
