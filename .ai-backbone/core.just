@@ -6125,6 +6125,11 @@ _shell-hooks dir="":
     set -euo pipefail
     code="${1:-$(just _code-dir)}"; [ "$code" != "." ] || exit 0
     root=$(pwd -P)
+    # The hooks belong to the fork's git directory, which every worktree of the
+    # fork shares, so they name the shell's own folder (its first worktree), never
+    # a temporary worktree of it (a delegate job's) that is gone before the push.
+    main_root=$(git -C "$root" worktree list --porcelain 2>/dev/null | awk '/^worktree / { print substr($0, 10); exit }' || true)
+    if [ -n "$main_root" ] && [ -f "$main_root/Justfile" ]; then root=$(cd "$main_root" && pwd -P); fi
     root_q=$(printf '%s' "$root" | sed "s/'/'\\\\''/g")
     hooks=$(git -C "$code" rev-parse --path-format=absolute --git-path hooks 2>/dev/null) || exit 0
     mkdir -p "$hooks"
