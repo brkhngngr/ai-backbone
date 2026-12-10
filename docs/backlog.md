@@ -206,3 +206,4 @@ project's name: the backbone is public and knows no project (spec 024). A
 - [ ] 2026-12-10, n-6363e2: core.just: onto no branch
 - [ ] 2026-12-11, n-88b5ac: core.just: to cloud
 - [ ] 2026-12-11, n-f31755: core.just: told so
+- [ ] 2026-12-11, n-5e3188: core.just: session-end copies brain/ and brain/05-files twice; bump actions/checkout@v7.1.0 and uv@0.12.19; the sandbox at /home/user/ai-backbone and CI at /home/runner/work; ref-add takes git@github.com:x/y.git
