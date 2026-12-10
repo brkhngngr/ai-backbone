@@ -203,6 +203,8 @@ lane_wants() {
     fleetdisk) [ "$id" = fleetdisk ]; return ;;
     ports) [ "$id" = ports ]; return ;;
     panel) [ "$id" = panel ]; return ;;
+    # The budget section and the subagent hook, with the project section they build on (issue 20).
+    budget) [ "$id" = budget ] || [ "$id" = project ]; return ;;
     clash) [ "$id" = clash ]; return ;;
     profile) [ "$id" = profile ]; return ;;
     leaks) [ "$id" = leaks ]; return ;;
@@ -831,6 +833,48 @@ echo 4 > "$hk/ai-backbone-agents/today-cap"
 for i in 1 2 3 4; do hcall s13 Agent q$i >/dev/null; done
 check "the day's number holds in the hook, under the machine's setting" "says 'the cap is 4' hcall s13 Agent q5"
 rm -f "$hk/ai-backbone-agents/today-cap"
+# Windows, spec 055 (issue 20). The day's number is written where the hook reads it
+# even with TMPDIR unset: Python takes TEMP and the hook takes the same folder.
+tz="$tmp/tempvar"; mkdir -p "$tz"
+tz_hook() { printf '{"session_id":"%s","tool_name":"Agent","tool_use_id":"%s","tool_input":{}}' "$1" "$2" | env -u TMPDIR TEMP="$tz" TMP="$tz" GIT_CONFIG_GLOBAL="$bt/gitconfig" AI_BACKBONE_AGENT_CAP= bash "$root/.ai-backbone/agent-cap.sh"; }
+env -u TMPDIR TEMP="$tz" TMP="$tz" "$py" -c "import sys; sys.path.insert(0, sys.argv[1]); import budget; budget.today_cap(3)" "$root/.ai-backbone"
+for i in 1 2 3; do tz_hook s14 z$i >/dev/null; done
+check "TMPDIR unset: the day's number lands in TEMP, where the hook reads it" "[ -f '$tz/ai-backbone-agents/today-cap' ] && says 'the cap is 3' tz_hook s14 z4"
+check "the hook and budget.py name the same fallbacks, TMPDIR then TEMP then /tmp" "grep -qF '\${TMPDIR:-\${TEMP:-\${TMP:-/tmp}}}' '$root/.ai-backbone/agent-cap.sh' && grep -qF 'os.environ.get(\"TMPDIR\") or tempfile.gettempdir()' '$root/.ai-backbone/budget.py'"
+# npm is found through PATH (and PATHEXT on Windows), not by its bare name: CreateProcess
+# adds .exe and never starts npm.cmd (26.10.1, lost, issue 20).
+nb="$tmp/npm bin"; mkdir -p "$nb" "$tmp/npm-none"
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*) printf '@echo off\r\necho fake npm %%*\r\n' > "$nb/npm.cmd" ;;
+  *) printf '#!/bin/sh\necho fake npm "$@"\n' > "$nb/npm"; chmod +x "$nb/npm" ;;
+esac
+npmu() { "$py" -c "import importlib.util as i, sys; s=i.spec_from_file_location('u', sys.argv[1]); u=i.module_from_spec(s); s.loader.exec_module(u); $1" "$root/.ai-backbone/upstream.py" "${@:2}"; }
+npm_ran() { PATH="$nb:$PATH" npmu "print(u.npm_call(sys.argv[2], ['outdated', '--json'], 30)[1].strip())" "$tmp"; }
+check "npm_call starts the npm found on PATH, a path with a space and a .cmd included" "says '^fake npm outdated --json' npm_ran"
+check "npm_argv names the path it found" "says 'npm bin.*npm' npmu \"print(u.npm_argv(['x'], {'PATH': sys.argv[2]}))\" '$nb'"
+check "with no npm on PATH npm_argv keeps the bare name, so the caller says npm is missing" "[ \"\$(npmu \"print(u.npm_argv(['x'], {'PATH': sys.argv[2]}))\" '$tmp/npm-none')\" = \"['npm', 'x']\" ]"
+# Text the group and fork scripts write is LF on every system (budget.py was fixed for it in 3.27.5).
+"$py" - "$root/.ai-backbone" "$tmp/lf" <<'PYEOF'
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import forks, groups
+d = Path(sys.argv[2]); d.mkdir(parents=True, exist_ok=True)
+forks.write_json(d / "state.json", {"a": 1})
+(d / "rewrite.txt").write_bytes(b"old\n")
+groups.rewrite_file(d / "rewrite.txt", [("old", "new")])
+PYEOF
+check "forks and groups write LF: no carriage return in what they wrote" "[ \"\$(LC_ALL=C tr -cd '\r' < '$tmp/lf/state.json' | wc -c | tr -d ' ')\" = 0 ] && [ \"\$(LC_ALL=C tr -cd '\r' < '$tmp/lf/rewrite.txt' | wc -c | tr -d ' ')\" = 0 ]"
+"$py" - "$root/.ai-backbone" > "$tmp/lf-scan.out" <<'PYEOF'
+import re, sys
+bad = []
+for name in ("groups.py", "forks.py"):
+    for n, line in enumerate(open(sys.argv[1] + "/" + name, encoding="utf-8"), 1):
+        if (re.search(r"\.write_text\(", line) or re.search(r"\.open\(\"[aw]\"", line)) and "newline=" not in line:
+            bad.append(f"{name}:{n}")
+print(" ".join(bad) or "none")
+PYEOF
+check "every write in groups.py and forks.py names newline=\"\n\"" "[ \"\$(cat '$tmp/lf-scan.out')\" = none ]"
 check "a project with no settings file gets one with only the hook" "[ \"\$('$py' '$root/.ai-backbone/budget.py' hook add '$tmp/hook/none/.claude/settings.json')\" = added ] && '$py' -c \"import json,sys;d=json.load(open(sys.argv[1]));assert list(d)==['hooks']\" '$tmp/hook/none/.claude/settings.json'"
 check "hooks-install says when it put the hook in"      "'$py' '$root/.ai-backbone/budget.py' hook remove .claude/settings.json >/dev/null && says 'Subagent cap: in .claude/settings.json, added' just hooks-install"
 check "and so does template-update, for a project made before the hook existed" "'$py' '$root/.ai-backbone/budget.py' hook remove .claude/settings.json >/dev/null && says 'Subagent cap: in .claude/settings.json, added' just template-update && '$py' '$root/.ai-backbone/budget.py' hook check .claude/settings.json"

@@ -62,7 +62,7 @@ def read_json(path, default=None):
 def write_json(path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + ".tmp")
-    temporary.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    temporary.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     os.replace(str(temporary), str(path))
 
 
@@ -141,7 +141,7 @@ def add_fork(our_url, upstream_url):
         ignore = shell_root() / ".gitignore"
         old = ignore.read_text(encoding="utf-8") if ignore.exists() else ""
         if "repos/" not in old.splitlines():
-            with ignore.open("a", encoding="utf-8") as handle:
+            with ignore.open("a", encoding="utf-8", newline="\n") as handle:
                 if old and not old.endswith("\n"):
                     handle.write("\n")
                 handle.write("repos/\n")
