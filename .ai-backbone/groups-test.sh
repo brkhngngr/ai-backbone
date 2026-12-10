@@ -312,8 +312,8 @@ check "a group job's branch is named after the task, not the project rules put b
   "git -C repos/alpha show-ref --verify --quiet refs/heads/delegate/\$(date +%Y-%m-%d)-alpha-task && [ -z \"\$(git -C repos/alpha branch --list 'delegate/*project-rules*')\" ]"
 check "a group worker is told the shell's AGENTS.md is the desk's, and an old rules stub reads as no rules" \
   "grep -q 'Use the project toolchain' '$tmp/g48-worker.alpha.prompt' && grep -q 'written for the desk session' '$tmp/g48-worker.alpha.prompt' && grep -q \"repository's own AGENTS.md when it has one\" '$tmp/g48-worker.alpha.prompt' && grep -q 'None written yet' '$tmp/g48-worker.beta.prompt' && ! grep -q 'holds the shared group rules' '$tmp/g48-worker.beta.prompt'"
-check "the group brief names the narrow test, no polling, and the refused commands' alternatives" \
-  "grep -q 'run the narrowest test that covers what you changed' '$tmp/g48-worker.alpha.prompt' && grep -q 'never poll its log or process in a loop' '$tmp/g48-worker.alpha.prompt' && grep -qF 'git show HEAD:<path> > <path>' '$tmp/g48-worker.alpha.prompt' && grep -qF 'git commit --no-verify (fix what the hook reports' '$tmp/g48-worker.alpha.prompt' && ! grep -q 'Commit with just save' '$tmp/g48-worker.alpha.prompt'"
+check "the group brief names the narrow test, no polling, the refused commands' alternatives, and the job's minutes" \
+  "grep -q 'run the narrowest test that covers what you changed' '$tmp/g48-worker.alpha.prompt' && grep -q 'never poll its log or process in a loop' '$tmp/g48-worker.alpha.prompt' && grep -qF 'git show HEAD:<path> > <path>' '$tmp/g48-worker.alpha.prompt' && grep -qF 'git commit --no-verify (fix what the hook reports' '$tmp/g48-worker.alpha.prompt' && ! grep -q 'Commit with just save' '$tmp/g48-worker.alpha.prompt' && grep -Eqx 'Time: started [0-9]{2}:[0-9]{2}, 2 minutes for this job; it is stopped then, so commit as you go\.' '$tmp/g48-worker.alpha.prompt'"
 cp "$tmp/g48-beta-rules" docs/rules/beta.md
 cp .ai-backbone/project.toml "$tmp/g48-all-projects"
 cat > .ai-backbone/project.toml <<'EOF'

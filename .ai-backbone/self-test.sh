@@ -294,6 +294,25 @@ section "the suite itself"
 check "an unset lane runs every section, and the named lanes share the work" \
   "( unset AI_BACKBONE_SUITE_LANE; lane_wants suite && lane_wants delegate && lane_wants budget ) && ( export AI_BACKBONE_SUITE_LANE=rest; lane_wants lint && lane_wants project && lane_wants plain && lane_wants checks && ! lane_wants keystore && ! lane_wants advisory ) && ( export AI_BACKBONE_SUITE_LANE=delegate; lane_wants delegate && ! lane_wants budget && ! lane_wants keystore ) && { ( export AI_BACKBONE_SUITE_LANE=nope; lane_wants suite ); [ \$? -eq 2 ]; }"
 check "no check pipes a command into grep"            "! grep -E '^[^#]*\\| *grep' '$root/.ai-backbone/self-test.sh'"
+# Spec 056: the rules and skills speak at normal volume, and a skill's
+# description, which rides in every request, stays at most 500 characters and
+# still says when to use the skill. A booster word in a code span, a code fence
+# or double quotes is a quoted example, not emphasis.
+boosters() {
+  perl -ne 'if (/^\s*```/) { $f = !$f; next } next if $f; s/`[^`]*`//g; s/"[^"]*"//g;
+    if (/\b(IMPORTANT|MUST|CRITICAL|NEVER|ALWAYS)\b/) { print "$ARGV: $_"; $n++ }
+    END { exit($n ? 1 : 0) }' "$root/AGENTS.md" "$root"/.agents/skills/*/SKILL.md
+}
+check "no booster word (IMPORTANT, MUST, CRITICAL, NEVER, ALWAYS) in the rules or skills (spec 056)" "boosters"
+skill_descs() {
+  local f d
+  for f in "$root"/.agents/skills/*/SKILL.md; do
+    d=$(awk 'NR == 1 { next } $0 == "---" { exit } /^description:/ { sub(/^description:[ \t]*/, ""); print }' "$f")
+    [ -n "$d" ] && [ "${#d}" -le 500 ] || { echo "$f: ${#d} characters"; return 1; }
+    grep -qiE '(use|load) (it |this )?(when|at|for|only)' <<<"$d" || { echo "$f: does not say when to use it"; return 1; }
+  done
+}
+check "every skill's description is at most 500 characters and says when to use it (spec 056)" "skill_descs"
 # A recipe that takes a parameter reads it as $1 and never writes {{param}} into its
 # script: text spliced into a script runs (3.20.0). The attribute sits on the line
 # directly above the header. Prints every offence; empty when clean. The header is
@@ -5998,7 +6017,11 @@ done
 check "a clean run makes delegate/<date>-<slug>, commits, and prints the report, the stat, a clean tree and the exit" \
   "[ \$d_rc -eq 0 ] && case \"\$dbr\" in delegate/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-add-a-line) ;; *) false ;; esac && grep -qx 'tree: clean' <<<\"\$d_out\" && grep -qx 'exit status: 0' <<<\"\$d_out\" && grep -q 'worker-did.txt' <<<\"\$d_out\" && grep -q 'line-20' <<<\"\$d_out\" && grep -q 'line-06' <<<\"\$d_out\" && ! grep -q 'line-01' <<<\"\$d_out\" && grep -q \"commits on \$dbr\" <<<\"\$d_out\" && ! grep -q '^BREACH:' <<<\"\$d_out\" && [ -n \"\$dlog\" ] && grep -q 'line-01' \"\$dlog\" && [ -z \"\$(find \"\$dproj\" -name '*.log' -type f)\" ] && [ -z \"\$(git -C \"\$dproj\" status --porcelain)\" ] && ! grep -q '^cost:' <<<\"\$d_out\" && ! grep -q 'sandbox profile changed' <<<\"\$d_out\""
 check "the worker's prompt is the preamble, then the task, and grok is called headless" \
-  "grep -q 'Read AGENTS.md' \"\$dprompt\" && grep -q \"You are on branch \$dbr; stay on it.\" \"\$dprompt\" && grep -q 'just save' \"\$dprompt\" && grep -q 'just publish' \"\$dprompt\" && grep -q 'git push' \"\$dprompt\" && grep -q 'just ship' \"\$dprompt\" && grep -q 'just deploy' \"\$dprompt\" && grep -q 'server or GitHub' \"\$dprompt\" && grep -q 'merge, rebase, or delete a branch' \"\$dprompt\" && grep -q 'Never start a sub-agent or a parallel task' \"\$dprompt\" && grep -q 'at most 15 lines' \"\$dprompt\" && [ \"\$(tail -n 1 \"\$dprompt\")\" = 'add a line' ] && [ \"\$(cat \"\$dprompt.fmt\")\" = plain ] && [ -z \"\$(cat \"\$dprompt.model\")\" ] && [ \"\$(cat \"\$dprompt.perm\")\" = auto ] && grep -qx 'Bash(git push:\*)' \"\$dprompt.deny\" && grep -qx 'Bash(just ship:\*)' \"\$dprompt.deny\""
+  "grep -q 'Read AGENTS.md' \"\$dprompt\" && grep -q \"You are on branch \$dbr; stay on it.\" \"\$dprompt\" && grep -q 'just save' \"\$dprompt\" && grep -q 'just publish' \"\$dprompt\" && grep -q 'git push' \"\$dprompt\" && grep -q 'just ship' \"\$dprompt\" && grep -q 'just deploy' \"\$dprompt\" && grep -q 'server or GitHub' \"\$dprompt\" && grep -q 'merge, rebase, or delete a branch' \"\$dprompt\" && grep -q 'Start no sub-agent and no parallel task' \"\$dprompt\" && grep -q 'at most 15 lines' \"\$dprompt\" && [ \"\$(tail -n 1 \"\$dprompt\")\" = 'add a line' ] && [ \"\$(cat \"\$dprompt.fmt\")\" = plain ] && [ -z \"\$(cat \"\$dprompt.model\")\" ] && [ \"\$(cat \"\$dprompt.perm\")\" = auto ] && grep -qx 'Bash(git push:\*)' \"\$dprompt.deny\" && grep -qx 'Bash(just ship:\*)' \"\$dprompt.deny\""
+# Spec 056: the worker is told when it started and the limits that stop it
+# (DELEGATE_TIMEOUT 180 and DELEGATE_IDLE 20 when unset), so it can plan.
+check "the preamble tells the worker its start time, its minutes and the idle stop (spec 056)" \
+  "grep -Eq '^Time: started [0-9]{2}:[0-9]{2}, 180 minutes for this job; it is stopped then, so commit as you go\. Output quiet for 20 minutes while the tree is clean stops it too\.\$' \"\$dprompt\""
 check "the preamble grok receives says never begin a command with a variable assignment" \
   "grep -Fq 'Never begin a command with a variable assignment; put multi-step logic in a recipe or a test file.' \"\$dprompt\""
 check "the preamble keeps long test and walk output out of the worker's context" \

@@ -3174,22 +3174,29 @@ delegate task="" fork-task="":
     else
       map_line='There is no code map here (no graphify-out/graph.json): do not run graphify; find code with rg or git grep.'
     fi
+    # The worker plans around the limits it is told (spec 056): the job's
+    # start, DELEGATE_TIMEOUT, and the idle stop when it is on.
+    time_line="Time: started $(date +%H:%M), ${timeout_min} minutes for this job; it is stopped then, so commit as you go."
+    if awk -v t="$idle_min" 'BEGIN { exit !(t+0 > 0) }'; then
+      time_line="$time_line Output quiet for ${idle_min} minutes while the tree is clean stops it too."
+    fi
     preamble=$(printf '%s\n' \
       "You are the worker for this repository. A manager reviews your work. Read AGENTS.md first and follow it. You are on branch ${branch}; stay on it." \
       "Commit with just save." \
+      "$time_line" \
       "While working, run the narrowest test that covers what you changed; run the full suite or gate once, at the end." \
       "Create no top-level file or document the task does not ask for; new source and test files the work needs are fine." \
       "Run long commands in the foreground. A background task is stopped when the turn ends." \
       "Wait on a long command until it ends; never poll its log or process in a loop (sleep, tail, ps, pgrep, Poll)." \
       "Send long test and walk output (just e2e, just test) to a file and read only the summary." \
       "$map_line" \
-      "Never start a sub-agent or a parallel task: one thing at a time." \
+      "Start no sub-agent and no parallel task: other jobs share this machine and the weekly limit." \
       "Never run just publish, git push, just ship, or just deploy. Never call a server or GitHub. Never merge, rebase, or delete a branch." \
       "Never begin a command with a variable assignment; put multi-step logic in a recipe or a test file." \
       "Never run python3 -c or node -e; put multi-step logic in a recipe or a test file." \
       "These are refused, so use what follows instead: git commit --no-verify (fix what the hook reports, then commit); git checkout -- or git reset on a file (git show HEAD:<path> > <path>); rm -rf (leave scratch files in an ignored folder such as target/ and name them in the report); env VAR=... before a command (a recipe, a test file or the tool's own flag); cd <dir> && bash <script> (its just recipe, run from the repository root)." \
       "Never vendor a crate or patch crates-io. If a download is refused, stop and say which crate." \
-      "When you finish, the report is the last thing you print: at most 15 lines, and nothing after it.")
+      "When you finish, the report is the last thing you print: at most 15 lines, and nothing after it, since the manager reads only the end.")
     if [ -n "${AI_BACKBONE_FORK_NAME:-}" ]; then
       preamble=$(printf '%s\n' \
         "You are the worker for the fork ${AI_BACKBONE_FORK_NAME}. A manager reviews your work. Read the upstream rules below and stay on branch ${branch}." \
