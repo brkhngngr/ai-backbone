@@ -184,7 +184,7 @@ never refreshes it or calls the forge.
 
 For each of our open pull requests `fork-refresh` also reads the merge state and
 the check runs of the head commit, and the upstream's queue of waiting workflow
-runs with how many are ours (spec 056). Session start then adds one plain line
+runs with how many are ours (spec 057). Session start then adds one plain line
 per problem: checks waiting for upstream runners, a failed check, a conflict, a
 block by the upstream's rules, and a warning to hold new pull requests while
 our runs are 50 or more, or a fifth, of the queue. A fork with nothing wrong adds

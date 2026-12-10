@@ -183,7 +183,7 @@ check "session-start shows one cached line per fork, with age and upstream lag" 
   "grep -q '^Forks (cached; no network):' <<<\"\$out\" && grep -q '^example: branch main; unsaved 1; upstream ahead 1, local ahead 1; open PRs 1; review comments 3; cache just now' <<<\"\$out\" && grep -q '^sample: branch main; unsaved 0;.*cache .*d old; stale' <<<\"\$out\""
 check "the forks session summary makes no network call and does not rewrite the cache" \
   "[ ! -e '$tmp/f47-session-network' ] && [ \"\$(cksum brain/forks/example/cache.json | awk '{print \$1}')\" = '$example_cache_was' ]"
-# What keeps our pull requests from merging (spec 056): a fake forge with a queued
+# What keeps our pull requests from merging (spec 057): a fake forge with a queued
 # check, a failed check, a conflict and a jammed upstream queue; one line per kind.
 cat > "$tmp/f56-forge.py" <<'PY'
 import json
