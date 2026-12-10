@@ -46,27 +46,30 @@ both at the end of a phase; the rehearsal is step 7 below.
    the project is, where its parts live, the rules it holds itself to, that
    reviewers may run commands but must never edit a file, and the commands they
    may run. A build is not among them (the rule below).
-3. **Say the count, and wait.** Before the first agent starts: how many lenses,
-   that each lens is one agent, plus one for step 5, and what that is against
-   the week (`just session-start` printed the line). "This audit is 9 agents,
-   about a day's share; go?" A yes raises this session's cap for exactly that
-   many (`just _agent-cap`); without one, nothing starts. A mode the person
-   turned on (max, ultra, a "go wide" setting) is not a yes to a number: say
-   the count and its share anyway, and wait for a yes to that number (spec
-   031: such a mode was once read as consent to about fifty agents). A lens
-   more than about eight is a lens too many: merge two.
-4. **Run the lenses in parallel, and each lens verifies its own findings.** One
-   agent each, reading real code. Cap the findings per lens at about six and
+3. **Say the count, and wait.** Before the first agent starts: how many agents
+   and what that is against the week (`just session-start` printed the line).
+   How the lenses map onto them is yours: a lens is usually one agent, two
+   small ones can share one, and step 5 is one more or done by you. "This
+   audit is 9 agents, about a day's share; go?" A yes raises this session's
+   cap for exactly that many (`just _agent-cap`); without one, nothing
+   starts. A mode the person turned on (max, ultra, a "go wide" setting) is
+   not a yes to a number: say the count and its share anyway, and wait for a
+   yes to that number (spec 031: such a mode was once read as consent to
+   about fifty agents). A lens more than about eight is a lens too many:
+   merge two.
+4. **Run the lenses in parallel, and each lens verifies its own findings.**
+   Each agent reads real code. Cap the findings per lens at about six and
    demand a concrete failure scenario, inputs or state and then the wrong
    outcome, and then demand that the same agent tries to make it happen before
    it reports: run it, or read the guard that would stop it, and give the
    finding a verdict (below). Measured on 2026-09-21 against the older shape,
    three skeptics per finding: the same thirteen real findings, at half the
    cost.
-5. **Ask what was missed.** One more agent, given the surviving list and the
-   lens names, whose only job is to find what nobody looked at: two subsystems
-   interacting, the second day rather than the first, an upgrade, a restore.
-   Not a second round of lenses: the count was said in step 3, and it holds.
+5. **Ask what was missed.** One more agent, or you, given the surviving list
+   and the lens names, whose only job is to find what nobody looked at: two
+   subsystems interacting, the second day rather than the first, an upgrade,
+   a restore. Not a second round of lenses: the count was said in step 3, and
+   it holds.
 6. **Fix what was confirmed, each with a test that catches it.** A fix without a
    test is a fix that comes back. What needs validation waits for its check.
 7. **Rehearse.** Run the product against the real services it ships with, not
@@ -195,7 +198,7 @@ A rehearsal with no number is a rehearsal that passes.
 
 When the agent has one (Claude Code's Workflow tool), one call runs the lenses
 side by side; the workflow's launch is gated by the same yes as step 3, and the
-agents it starts are exactly the lenses, no more.
+agents it starts are the count said there, no more.
 
 ```js
 const reviewed = await parallel(LENSES.map((lens) => () =>
