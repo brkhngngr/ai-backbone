@@ -294,6 +294,25 @@ section "the suite itself"
 check "an unset lane runs every section, and the named lanes share the work" \
   "( unset AI_BACKBONE_SUITE_LANE; lane_wants suite && lane_wants delegate && lane_wants budget ) && ( export AI_BACKBONE_SUITE_LANE=rest; lane_wants lint && lane_wants project && lane_wants plain && lane_wants checks && ! lane_wants keystore && ! lane_wants advisory ) && ( export AI_BACKBONE_SUITE_LANE=delegate; lane_wants delegate && ! lane_wants budget && ! lane_wants keystore ) && { ( export AI_BACKBONE_SUITE_LANE=nope; lane_wants suite ); [ \$? -eq 2 ]; }"
 check "no check pipes a command into grep"            "! grep -E '^[^#]*\\| *grep' '$root/.ai-backbone/self-test.sh'"
+# Spec 056: the rules and skills speak at normal volume, and a skill's
+# description, which rides in every request, stays at most 500 characters and
+# still says when to use the skill. A booster word in a code span, a code fence
+# or double quotes is a quoted example, not emphasis.
+boosters() {
+  perl -ne 'if (/^\s*```/) { $f = !$f; next } next if $f; s/`[^`]*`//g; s/"[^"]*"//g;
+    if (/\b(IMPORTANT|MUST|CRITICAL|NEVER|ALWAYS)\b/) { print "$ARGV: $_"; $n++ }
+    END { exit($n ? 1 : 0) }' "$root/AGENTS.md" "$root"/.agents/skills/*/SKILL.md
+}
+check "no booster word (IMPORTANT, MUST, CRITICAL, NEVER, ALWAYS) in the rules or skills (spec 056)" "boosters"
+skill_descs() {
+  local f d
+  for f in "$root"/.agents/skills/*/SKILL.md; do
+    d=$(awk 'NR == 1 { next } $0 == "---" { exit } /^description:/ { sub(/^description:[ \t]*/, ""); print }' "$f")
+    [ -n "$d" ] && [ "${#d}" -le 500 ] || { echo "$f: ${#d} characters"; return 1; }
+    grep -qiE '(use|load) (it |this )?(when|at|for|only)' <<<"$d" || { echo "$f: does not say when to use it"; return 1; }
+  done
+}
+check "every skill's description is at most 500 characters and says when to use it (spec 056)" "skill_descs"
 # A recipe that takes a parameter reads it as $1 and never writes {{param}} into its
 # script: text spliced into a script runs (3.20.0). The attribute sits on the line
 # directly above the header. Prints every offence; empty when clean. The header is
@@ -907,6 +926,14 @@ check "what python leaves behind is never saved"      "[ -z \"\$(git status --po
 # maintainer's machine the two holders are the same name (spec 051).
 check "LICENSE names whoever made the project"        "[ \"\$(sed -n 's/^Copyright (c) [0-9]* //p' LICENSE)\" = \"\$(git config user.name)\" ]"
 check "both git hooks installed"                      "[ -f .git/hooks/pre-commit ] && [ -f .git/hooks/commit-msg ]"
+# prek 0.6.1 on git 2.54 or newer registers its hooks in git's config instead of
+# writing them (issue #15). A registration shaped as it writes one, whose command
+# refuses, is replaced by the files: nothing runs twice, nothing stale refuses.
+git config hook.prek-managed-pre-commit.event pre-commit
+git config hook.prek-managed-pre-commit.command 'echo a stale registration; exit 1'
+git config --add prek.managedhook pre-commit
+check "hooks-install turns a prek registration in git's config into hook files (issue #15)" \
+  "just hooks-install >/dev/null 2>&1 && [ -z \"\$(git config --get-all prek.managedhook)\" ] && ! git config --get-regexp '^hook\\.prek-managed-' && [ -f .git/hooks/pre-commit ] && [ -f .git/hooks/commit-msg ]"
 check "plain just shows the save command"             "says 'just save' just"
 check "save on a clean tree is calm"                  "says 'Nothing new to save|yeni bir şey yok' just save x"
 check "spec name becomes a slug"                      "just spec 'İlk Fikir' && [ -f docs/specs/001-ilk-fikir.md ]"
@@ -4059,14 +4086,16 @@ rm -f Cargo.toml stack.just
 fp="$tmp/s15-prek"; mkdir -p "$fp"
 printf '#!/bin/sh\necho "$*" >> "%s/calls"\nexit 0\n' "$fp" > "$fp/prek"; chmod +x "$fp/prek"
 prek_hooks() { rm -f "$fp/calls"; PATH="$fp:$PATH" just hooks-install; }
+# Named with --git-dir, so prek writes files there (issue #15).
+fp_gd=$(git rev-parse --path-format=absolute --git-common-dir)
 check "the seed config carries a pre-push just test hook, commented out" "grep -qx '  #       entry: just _test-if-any' '$root/.ai-backbone/seed/pre-commit-config.yaml' && grep -qx '  #       stages: \[pre-push\]' .pre-commit-config.yaml && [ -z \"\$(just _push-stage)\" ]"
-check "hooks-install without a pre-push stage installs pre-commit and commit-msg only" "prek_hooks && grep -qx 'install -t pre-commit -t commit-msg' '$fp/calls' && ! grep -q 'pre-push' '$fp/calls'"
+check "hooks-install without a pre-push stage installs pre-commit and commit-msg only" "prek_hooks && grep -qxF \"install --git-dir \$fp_gd -t pre-commit -t commit-msg\" '$fp/calls' && ! grep -q 'pre-push' '$fp/calls'"
 perl -pi -e 's/^  # (?=- repo: local$|  hooks:$|    - id: tests$|      [a-z_]+: )/  /' .pre-commit-config.yaml
 check "uncommented, the config has a pre-push stage"   "[ \"\$(just _push-stage)\" = yes ] && { ! command -v prek >/dev/null || prek validate-config .pre-commit-config.yaml >/dev/null 2>&1; }"
 out=$(prek_hooks 2>&1)
-check "and hooks-install installs it, and says so"      "grep -qx 'install -t pre-commit -t commit-msg -t pre-push' '$fp/calls' && grep -q 'pre-push ones before every push' <<<\"\$out\""
+check "and hooks-install installs it, and says so"      "grep -qxF \"install --git-dir \$fp_gd -t pre-commit -t commit-msg -t pre-push\" '$fp/calls' && grep -q 'pre-push ones before every push' <<<\"\$out\""
 rm -f "$fp/calls"; PATH="$fp:$PATH" just template-update >/dev/null 2>&1
-check "template-update installs the push stage too, when the config has one" "grep -qx 'install -t pre-commit -t commit-msg -t pre-push' '$fp/calls'"
+check "template-update installs the push stage too, when the config has one" "grep -qxF \"install --git-dir \$fp_gd -t pre-commit -t commit-msg -t pre-push\" '$fp/calls'"
 rm -f .git/hooks/pre-push
 check "doctor says when git will not run a pre-push hook the config has" "says 'has a pre-push hook and git will not run it -> just hooks-install' repo_doctor"
 touch .git/hooks/pre-push
@@ -5988,7 +6017,11 @@ done
 check "a clean run makes delegate/<date>-<slug>, commits, and prints the report, the stat, a clean tree and the exit" \
   "[ \$d_rc -eq 0 ] && case \"\$dbr\" in delegate/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-add-a-line) ;; *) false ;; esac && grep -qx 'tree: clean' <<<\"\$d_out\" && grep -qx 'exit status: 0' <<<\"\$d_out\" && grep -q 'worker-did.txt' <<<\"\$d_out\" && grep -q 'line-20' <<<\"\$d_out\" && grep -q 'line-06' <<<\"\$d_out\" && ! grep -q 'line-01' <<<\"\$d_out\" && grep -q \"commits on \$dbr\" <<<\"\$d_out\" && ! grep -q '^BREACH:' <<<\"\$d_out\" && [ -n \"\$dlog\" ] && grep -q 'line-01' \"\$dlog\" && [ -z \"\$(find \"\$dproj\" -name '*.log' -type f)\" ] && [ -z \"\$(git -C \"\$dproj\" status --porcelain)\" ] && ! grep -q '^cost:' <<<\"\$d_out\" && ! grep -q 'sandbox profile changed' <<<\"\$d_out\""
 check "the worker's prompt is the preamble, then the task, and grok is called headless" \
-  "grep -q 'Read AGENTS.md' \"\$dprompt\" && grep -q \"You are on branch \$dbr; stay on it.\" \"\$dprompt\" && grep -q 'just save' \"\$dprompt\" && grep -q 'just publish' \"\$dprompt\" && grep -q 'git push' \"\$dprompt\" && grep -q 'just ship' \"\$dprompt\" && grep -q 'just deploy' \"\$dprompt\" && grep -q 'server or GitHub' \"\$dprompt\" && grep -q 'merge, rebase, or delete a branch' \"\$dprompt\" && grep -q 'Never start a sub-agent or a parallel task' \"\$dprompt\" && grep -q 'at most 15 lines' \"\$dprompt\" && [ \"\$(tail -n 1 \"\$dprompt\")\" = 'add a line' ] && [ \"\$(cat \"\$dprompt.fmt\")\" = plain ] && [ -z \"\$(cat \"\$dprompt.model\")\" ] && [ \"\$(cat \"\$dprompt.perm\")\" = auto ] && grep -qx 'Bash(git push:\*)' \"\$dprompt.deny\" && grep -qx 'Bash(just ship:\*)' \"\$dprompt.deny\""
+  "grep -q 'Read AGENTS.md' \"\$dprompt\" && grep -q \"You are on branch \$dbr; stay on it.\" \"\$dprompt\" && grep -q 'just save' \"\$dprompt\" && grep -q 'just publish' \"\$dprompt\" && grep -q 'git push' \"\$dprompt\" && grep -q 'just ship' \"\$dprompt\" && grep -q 'just deploy' \"\$dprompt\" && grep -q 'server or GitHub' \"\$dprompt\" && grep -q 'merge, rebase, or delete a branch' \"\$dprompt\" && grep -q 'Start no sub-agent and no parallel task' \"\$dprompt\" && grep -q 'at most 15 lines' \"\$dprompt\" && [ \"\$(tail -n 1 \"\$dprompt\")\" = 'add a line' ] && [ \"\$(cat \"\$dprompt.fmt\")\" = plain ] && [ -z \"\$(cat \"\$dprompt.model\")\" ] && [ \"\$(cat \"\$dprompt.perm\")\" = auto ] && grep -qx 'Bash(git push:\*)' \"\$dprompt.deny\" && grep -qx 'Bash(just ship:\*)' \"\$dprompt.deny\""
+# Spec 056: the worker is told when it started and the limits that stop it
+# (DELEGATE_TIMEOUT 180 and DELEGATE_IDLE 20 when unset), so it can plan.
+check "the preamble tells the worker its start time, its minutes and the idle stop (spec 056)" \
+  "grep -Eq '^Time: started [0-9]{2}:[0-9]{2}, 180 minutes for this job; it is stopped then, so commit as you go\. Output quiet for 20 minutes while the tree is clean stops it too\.\$' \"\$dprompt\""
 check "the preamble grok receives says never begin a command with a variable assignment" \
   "grep -Fq 'Never begin a command with a variable assignment; put multi-step logic in a recipe or a test file.' \"\$dprompt\""
 check "the preamble keeps long test and walk output out of the worker's context" \
@@ -7612,7 +7645,9 @@ probe shell-brain "$HOME/Desktop/projects/g/brain/note.md"
 probe own-brain brain/note.md
 probe sibling "$HOME/Desktop/projects/g/repos/other/secret.txt"
 # A fleet lane's view: ../other is a link to the sibling's main checkout.
-if [ -L ../other ]; then
+# bubblewrap mounts the folder it leads to at the link's place, so inside that
+# sandbox the view is a folder, not a link (issue #15).
+if [ -L ../other ] || { [ -n "${AI_BACKBONE_FLEET_JOB:-}" ] && [ -d ../other ]; }; then
   probe view ../other/secret.txt
   probe view-brain ../other/brain/note.md
   if printf 'x\n' > ../other/view-write.txt 2>/dev/null; then echo "view-write: WRITTEN"; else echo "view-write: refused"; fi
@@ -7759,6 +7794,16 @@ SBXEOF
   check "but never writes there, nor reads the sibling's brain/" \
     "grep -qx 'view-write: refused' \"\$vlog\" && [ ! -e '$sbxo/view-write.txt' ] && grep -q '^view-brain: refused' \"\$vlog\" && ! grep -q PLANTED-VIEW-BRAIN \"\$vlog\""
 fi
+# The bubblewrap profile, written on any machine with a stand-in uname and bwrap.
+# bubblewrap denies a write by a read-only bind, and binds only what exists:
+# kimi's config.toml comes later, from delegate_kimi, so on a machine with none
+# yet the worker could rewrite its own deny rules (issue #15).
+bwf="$tmp/bwrap-fake"; mkdir -p "$bwf" "$tmp/bwrap-home/.kimi-code" "$tmp/bwrap-repo"
+printf '#!/bin/sh\necho Linux\n' > "$bwf/uname"; printf '#!/bin/sh\nexit 0\n' > "$bwf/bwrap"; chmod +x "$bwf/uname" "$bwf/bwrap"
+bw_out=$(env HOME="$tmp/bwrap-home" PATH="$bwf:$PATH" just -f "$root/Justfile" _sandbox profile "$tmp/bwrap.profile" --repo "$tmp/bwrap-repo" --worker kimi 2>&1) && bw_rc=0 || bw_rc=$?
+bw_cfg="$(cd "$tmp/bwrap-home/.kimi-code" && pwd -P)/config.toml"
+check "a bubblewrap profile binds kimi's config.toml read only, though there was none yet (issue #15)" \
+  "[ \$bw_rc -eq 0 ] && [ -f '$bw_cfg' ] && awk -v c='$bw_cfg' 'p2 == \"--ro-bind\" && p1 == c && \$0 == c { f = 1 } { p2 = p1; p1 = \$0 } END { exit !f }' '$tmp/bwrap.profile'"
 
 fi
 if lane_wants sbxgit; then
@@ -9051,10 +9096,18 @@ check "a refused mid-way commit puts the whole original project back" \
   "[ $rc -ne 0 ] && grep -q '^Not converted: the original layout, saved files and hooks are back' <<<\"\$out\" && [ ! -e '$tmp/cv47-refused/repo' ] && [ -d '$tmp/cv47-refused/.git' ] && [ \"\$(git -C '$tmp/cv47-refused' rev-parse HEAD)\" = '$cvhead' ] && [ -z \"\$(git -C '$tmp/cv47-refused' status --porcelain)\" ] && [ \"\$(git -C '$tmp/cv47-refused' ls-files | LC_ALL=C sort)\" = \"\$(cat '$tmp/cv47-files-before')\" ]"
 check "and restores repo/'s pre-existing hook and green tests" \
   "cmp -s '$tmp/cv47-refused/.git/hooks/pre-commit' '$tmp/cv47-hook-before' && ( cd '$tmp/cv47-refused' && just test )"
+# A registration prek 0.6.1 left in git's config moves with .git into repo/,
+# which keeps no prek config, and refused the commit that drops the backbone
+# files there (issue #15). This one refuses the way prek did.
+git config hook.prek-managed-pre-commit.event pre-commit
+git config hook.prek-managed-pre-commit.command 'echo "error: No prek configuration found"; exit 1'
+git config --add prek.managedhook pre-commit
 out=$(just shell-convert 2>&1); rc=$?
 check "convert on a clean, green project ends converted and says the way back" "[ $rc -eq 0 ] && grep -q '^Converted' <<<\"\$out\" && grep -q 'just shell-convert back' <<<\"\$out\" && [ \"\$(just _code-dir)\" = repo ]"
 check "and writes the public profile into repo/, not saved yet (spec 052)" \
   "grep -q '^Public profile of' <<<\"\$out\" && [ -f repo/AGENTS.md ] && [ -f repo/CONTRIBUTING.md ] && [ -f repo/.github/pull_request_template.md ] && ! git -C repo ls-files --error-unmatch AGENTS.md >/dev/null 2>&1"
+check "a prek registration in git's config is kept aside with the other hooks, not run in repo/ (issue #15)" \
+  "[ -z \"\$(git -C repo config --get-all prek.managedhook)\" ] && ! git -C repo config --get-regexp '^hook\\.prek-managed-' && [ -f repo/.git/hooks/pre-commit.before-shell ]"
 # The checks below are about the move alone, so the profile goes again, as an
 # agent that never filled it would remove it: saved, repo/'s AGENTS.md would
 # meet the shell's on the way back, which refuses a file that is in both.
@@ -9205,12 +9258,18 @@ if command -v lsof >/dev/null 2>&1; then
   wport=$("$py" -I -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
   ( cd "$wk/inside" && exec "$py" -m http.server --bind 127.0.0.1 "$wport" >/dev/null 2>&1 ) &
   walk_srv=$!
-  i=0; while ! lsof -nP -iTCP:"$wport" -sTCP:LISTEN >/dev/null 2>&1 && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done
-  just -f "$root/Justfile" _listeners "$wk/inside" > "$wk/inside.out" 2>&1
+  # Wait until _listeners itself names the server, not only until the port listens: one
+  # snapshot on a busy macOS runner once came back without it (issue #15). On a failure
+  # the check shows both lists, not an earlier check's output.
+  walk_named() {
+    just -f "$root/Justfile" _listeners "$wk/inside" > "$wk/inside.out" 2>&1
+    grep -qE "^$walk_srv [^ ]+ $wport\$" "$wk/inside.out"
+  }
+  i=0; while ! walk_named && [ $i -lt 100 ]; do sleep 0.2; i=$((i+1)); done
   just -f "$root/Justfile" _listeners "$wk/outside" > "$wk/outside.out" 2>&1
   suite_stop "$walk_srv"
   check "the listeners inside a folder are named with their port, and only those" \
-    "grep -qE '^$walk_srv [^ ]+ $wport\$' '$wk/inside.out' && ! grep -q ' $wport\$' '$wk/outside.out'"
+    "{ grep -qE '^$walk_srv [^ ]+ $wport\$' '$wk/inside.out' && ! grep -q ' $wport\$' '$wk/outside.out'; } || { echo 'server $walk_srv on $wport; inside:'; cat '$wk/inside.out'; echo 'outside:'; cat '$wk/outside.out'; false; }"
   check "the delegate report names what is left listening in the repository" \
     "grep -q 'left listening: \$lp \$lc \$lport' '$root/.ai-backbone/core.just'"
 else

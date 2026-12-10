@@ -24,7 +24,10 @@ With `WORKER` set to `grok`, `claude`, `opencode`, `kimi` or `agy`, this session
    change while working and the full suite once at the end, to wait on a long
    command instead of polling its log, and what to use instead of the commands
    a worker gets refused (`--no-verify`, `git checkout --`, `rm -rf`,
-   `env VAR=`, `cd … && bash`). The log stays outside the repo.
+   `env VAR=`, `cd … && bash`). It tells the worker when it started and the
+   limits that stop it: `DELEGATE_TIMEOUT`'s minutes, and the idle stop when
+   `DELEGATE_IDLE` is on. It forbids sub-agents and parallel tasks, since
+   other jobs share the machine and the week. The log stays outside the repo.
    In a linked worktree (a fleet lane), the main checkout's code map
    (`graphify-out/`) is copied in first and kept out of commits; the preamble
    sends the worker to `graphify query` when a map is there and tells it not

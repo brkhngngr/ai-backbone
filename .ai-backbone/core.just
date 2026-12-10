@@ -1228,6 +1228,33 @@ _vault-hooks:
       fi
     fi
 
+# prek's hooks as files in the hooks folder git reads (the main checkout's
+# .git/hooks/, from a linked worktree too), never as a registration in git's
+# config. prek 0.6.1 on git 2.54 or newer registers them in .git/config
+# (hook.prek-managed-<type>.command, prek.managedhook naming each type;
+# measured on prek 0.6.1 and git 2.56.1). There doctor, template-update and
+# every check of .git/hooks/ find nothing, a delegate job's core.hooksPath
+# cannot switch them off, and the registration travels with .git into a
+# shell's repo/, where prek finds no config and refuses every commit. setup.sh
+# installs the newest prek, so a fresh machine met this first: the self-test of
+# a clean GitHub runner went red (issue #15). --git-dir names the folder; a
+# registration an earlier install left is removed first, or git would run each
+# hook twice. Removed with git itself, so a prek without "uninstall --scope"
+# (0.6.0) still clears what a newer one wrote. Run in the repository.
+[positional-arguments]
+_prek-hooks *types:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    [ $# -gt 0 ] || set -- pre-commit commit-msg
+    for t in $(git config --get-all prek.managedhook 2>/dev/null || true); do
+      git config --remove-section "hook.prek-managed-$t" 2>/dev/null || true
+    done
+    git config --unset-all prek.managedhook 2>/dev/null || true
+    args=()
+    for t in "$@"; do args+=(-t "$t"); done
+    gd=$(git rev-parse --path-format=absolute --git-common-dir)
+    prek install --git-dir "$gd" "${args[@]}" 2>/dev/null || prek install "${args[@]}"
+
 # In a group or forks shell this also puts the shell's hooks in every repository
 # under repos/ — gitleaks on the staged files and the commit-message check, plus
 # the repository's own prek hooks when it carries a .pre-commit-config.yaml —
@@ -1268,8 +1295,8 @@ hooks-install name="":
     # before every push (a Flutter project, 2026-09-23). The seed config carries that hook
     # commented out; git runs it only once its shim is in .git/hooks/.
     push=$(just _push-stage)
-    if [ -n "$push" ]; then prek install -t pre-commit -t commit-msg -t pre-push
-    else prek install -t pre-commit -t commit-msg; fi
+    if [ -n "$push" ]; then just _prek-hooks pre-commit commit-msg pre-push
+    else just _prek-hooks pre-commit commit-msg; fi
     if [ -n "$added" ]; then echo "$added"; fi
     # Fetch now what the hooks run, rather than inside the first save. Where it is
     # already there this takes a hundredth of a second and says nothing (measured
@@ -3147,22 +3174,29 @@ delegate task="" fork-task="":
     else
       map_line='There is no code map here (no graphify-out/graph.json): do not run graphify; find code with rg or git grep.'
     fi
+    # The worker plans around the limits it is told (spec 056): the job's
+    # start, DELEGATE_TIMEOUT, and the idle stop when it is on.
+    time_line="Time: started $(date +%H:%M), ${timeout_min} minutes for this job; it is stopped then, so commit as you go."
+    if awk -v t="$idle_min" 'BEGIN { exit !(t+0 > 0) }'; then
+      time_line="$time_line Output quiet for ${idle_min} minutes while the tree is clean stops it too."
+    fi
     preamble=$(printf '%s\n' \
       "You are the worker for this repository. A manager reviews your work. Read AGENTS.md first and follow it. You are on branch ${branch}; stay on it." \
       "Commit with just save." \
+      "$time_line" \
       "While working, run the narrowest test that covers what you changed; run the full suite or gate once, at the end." \
       "Create no top-level file or document the task does not ask for; new source and test files the work needs are fine." \
       "Run long commands in the foreground. A background task is stopped when the turn ends." \
       "Wait on a long command until it ends; never poll its log or process in a loop (sleep, tail, ps, pgrep, Poll)." \
       "Send long test and walk output (just e2e, just test) to a file and read only the summary." \
       "$map_line" \
-      "Never start a sub-agent or a parallel task: one thing at a time." \
+      "Start no sub-agent and no parallel task: other jobs share this machine and the weekly limit." \
       "Never run just publish, git push, just ship, or just deploy. Never call a server or GitHub. Never merge, rebase, or delete a branch." \
       "Never begin a command with a variable assignment; put multi-step logic in a recipe or a test file." \
       "Never run python3 -c or node -e; put multi-step logic in a recipe or a test file." \
       "These are refused, so use what follows instead: git commit --no-verify (fix what the hook reports, then commit); git checkout -- or git reset on a file (git show HEAD:<path> > <path>); rm -rf (leave scratch files in an ignored folder such as target/ and name them in the report); env VAR=... before a command (a recipe, a test file or the tool's own flag); cd <dir> && bash <script> (its just recipe, run from the repository root)." \
       "Never vendor a crate or patch crates-io. If a download is refused, stop and say which crate." \
-      "When you finish, the report is the last thing you print: at most 15 lines, and nothing after it.")
+      "When you finish, the report is the last thing you print: at most 15 lines, and nothing after it, since the manager reads only the end.")
     if [ -n "${AI_BACKBONE_FORK_NAME:-}" ]; then
       preamble=$(printf '%s\n' \
         "You are the worker for the fork ${AI_BACKBONE_FORK_NAME}. A manager reviews your work. Read the upstream rules below and stay on branch ${branch}." \
@@ -4196,7 +4230,16 @@ _sandbox *args:
         find "$repo" -maxdepth 4 \( -name .git -o -name node_modules -o -name target \) -prune -o -type d -name brain -print 2>/dev/null | while IFS= read -r p; do
           printf '%s\n' --tmpfs "$p"
         done
-        for p in ${deny_write[@]+"${deny_write[@]}"}; do c=$(canon "$p"); [ -e "$c" ] && printf '%s\n' --ro-bind "$c" "$c"; done
+        # bubblewrap binds only what exists, and a read-only bind is the deny. A
+        # path missing now is made empty first: kimi's config.toml is written by
+        # delegate_kimi after this profile, so on a machine with none yet the
+        # worker could rewrite its own deny rules, and the self-test's kimi
+        # check went red on the first Linux runner with bubblewrap (issue #15).
+        for p in ${deny_write[@]+"${deny_write[@]}"}; do
+          c=$(canon "$p")
+          [ -e "$c" ] || { mkdir -p "$(dirname "$c")" && : > "$c"; } 2>/dev/null || true
+          [ -e "$c" ] && printf '%s\n' --ro-bind "$c" "$c"
+        done
         # A view: the folder the link leads to, read only, at the link's place; its
         # brain/ and .env files hidden. Not measured: no bubblewrap on this Mac.
         for p in ${views[@]+"${views[@]}"}; do
@@ -6085,6 +6128,16 @@ _shell-hooks dir="":
     root_q=$(printf '%s' "$root" | sed "s/'/'\\\\''/g")
     hooks=$(git -C "$code" rev-parse --path-format=absolute --git-path hooks 2>/dev/null) || exit 0
     mkdir -p "$hooks"
+    # A prek registration in the repository's git config (prek 0.6.1; _prek-hooks
+    # says why) runs beside the files below, and it moves with .git: in a
+    # shell's repo/ and a group's repos/<name>/, which keep no prek config, it
+    # refused the commit that drops the backbone files, so shell-convert and
+    # group-add went back (issue #15). It becomes prek's files first, which the
+    # loop keeps aside as <hook>.before-shell like any earlier hook.
+    reg=$(git -C "$code" config --get-all prek.managedhook 2>/dev/null || true)
+    if [ -n "$reg" ] && command -v prek >/dev/null 2>&1; then
+      just -f "$root/Justfile" -d "$code" _prek-hooks $reg >/dev/null 2>&1 || true
+    fi
     layout=$(just _layout)
     group=""
     if [ "$layout" = group ] || [ "$layout" = forks ]; then group=yes; fi
@@ -7625,8 +7678,8 @@ template-update to="":
     done < <(just _manifest "$man" project)
     [ -n "$tmp" ] && rm -rf "$tmp"
     if command -v prek >/dev/null 2>&1 && [ -n "$(just _is-repo)" ]; then
-      if [ -n "$(just _push-stage)" ]; then prek install -t pre-commit -t commit-msg -t pre-push >/dev/null 2>&1 || true
-      else prek install -t pre-commit -t commit-msg >/dev/null 2>&1 || true; fi
+      if [ -n "$(just _push-stage)" ]; then just _prek-hooks pre-commit commit-msg pre-push >/dev/null 2>&1 || true
+      else just _prek-hooks pre-commit commit-msg >/dev/null 2>&1 || true; fi
     fi
     echo
     # The subagent-cap hook (spec 014) reaches a project made before it existed

@@ -9,7 +9,21 @@ fl="$tmp/fleet"; fr="$fl/repo"; fleet_sh="$root/.ai-backbone/fleet.sh"
 # beats every cargo config; the sccache checks below set their own.
 fl_rw_had=${RUSTC_WRAPPER+x}; fl_rw=${RUSTC_WRAPPER-}; export RUSTC_WRAPPER=""
 mkdir -p "$fl/bin" "$fl/devbin" "$fl/logs"
+# The helper must show as yes in ps -o comm. A link to sleep does on macOS, whose ps
+# names the process by the path it was started as (a script shows as sh there). On
+# Ubuntu 26.04 sleep is uutils coreutils, one binary that refuses to run under another
+# name, so the link exits at once (issue #15); Linux names a script by its own file.
 ln -s "$(command -v sleep)" "$fl/bin/yes"
+if ! "$fl/bin/yes" 0 > /dev/null 2>&1; then
+  rm -f "$fl/bin/yes"
+  cat > "$fl/bin/yes" <<'EOF'
+#!/bin/sh
+trap 'kill "$c" 2>/dev/null; exit 0' TERM INT
+sleep "$@" & c=$!
+wait "$c"
+EOF
+  chmod +x "$fl/bin/yes"
+fi
 cat > "$fl/fleet.conf" <<EOF
 POOLS="alpha"
 WORKER_alpha=claude
@@ -49,7 +63,10 @@ git checkout -q -b "delegate/w-$AI_BACKBONE_FLEET_JOB"
 case "$task" in *WAITGO*) i=0; while [ ! -e "$FL/go" ] && [ $i -lt 300 ]; do sleep 0.1; i=$((i + 1)); done ;; esac
 case "$task" in *NMCHECK*) if [ -d node_modules ] && [ ! -L node_modules ]; then cat node_modules/pkg.txt > "$FL/nm-seen"; else echo shared > "$FL/nm-seen"; fi ;; esac
 # A helper in a process group of its own whose parent is gone: only the job's mark finds it.
-case "$task" in *HELPER*) ( set -m; "$FL/bin/yes" 300 > /dev/null 2>&1 & echo $! > "$FL/helper.pid" ) ;; esac
+# It returns once the helper runs under its name: a forked shell not yet replaced by
+# it is still "bash", and the lane looks for helpers the moment the worker ends.
+case "$task" in *HELPER*) ( set -m; "$FL/bin/yes" 300 > /dev/null 2>&1 & h=$!; echo "$h" > "$FL/helper.pid"; i=0
+  while [ "$(ps -o comm= -p "$h" 2>/dev/null | sed 's#.*/##')" != yes ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i + 1)); done ) ;; esac
 case "$task" in *BOOT*) echo 11111111-2222-3333-4444-555555555555 >> "$FL/sims"; echo emulator-5556 >> "$FL/emus" ;; esac
 case "$task" in *HANG*) echo half > half-done.txt; echo $$ > "$FL/worker-$name.pid"; while :; do sleep 0.2; done ;; esac
 # A sibling read the way cargo resolves a path dependency: ../ of the real folder, and of the link.
@@ -314,7 +331,9 @@ check "a lane whose terminal is gone still logs to its end" "fl_log pipe; fl_has
 
 # CPU-load helpers: the job's, by PID; no other.
 "$fl/bin/yes" 300 > /dev/null 2>&1 & fl_other=$!
-sleep 0.3
+# Until the fork has become the helper it is still named bash, and a fixed 0.3 s
+# is not always enough on a busy runner (issue #15).
+fl_until "[ \"\$(ps -o comm= -p $fl_other | sed 's#.*/##')\" = yes ]"
 check "the stand-in load helper runs under the name yes" "kill -0 $fl_other && [ \"\$(ps -o comm= -p $fl_other | sed 's#.*/##')\" = yes ]"
 flt lane "$(fl_job helper true "HELPER")" > /dev/null 2>&1
 fl_hp=$(cat "$fl/helper.pid" 2>/dev/null)
