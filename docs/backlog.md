@@ -166,3 +166,4 @@ project's name: the backbone is public and knows no project (spec 024). A
 - [ ] 2026-12-10, n-3923af: core.just: a secret token in the middle
 - [ ] 2026-12-10, n-bbeef3: core.just: a harmless line last
 - [ ] 2026-12-10, n-961901: core.just: the next note
+- [ ] 2026-12-10, n-3064b8: core.just: the one after
