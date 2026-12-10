@@ -13,6 +13,8 @@ made one commit again.
 
 ## [Unreleased]
 
+**`just self-test` passes on a fresh GitHub runner again (issue #15).** There were three causes. First, setup.sh installs the newest prek, and prek 0.6.1 on git 2.54 or newer registers the git hooks in `.git/config` instead of writing `.git/hooks/`, so doctor, template-update and the checks found no hooks. `hooks-install` and `template-update` now go through `_prek-hooks`, which writes files with `--git-dir` and removes a leftover registration. Second, that registration moved with `.git` into a shell's `repo/`, which has no prek config, so prek refused the commit there and `shell-convert` and `group-add` undid their work. `_shell-hooks` now turns the registration into files and sets them aside with the other hooks. Third, the Linux sandbox did not protect kimi's `config.toml` when it did not exist yet, so a worker could rewrite its own deny rules; the sandbox now creates the file empty and makes it read only. The fleet-view test also expects bubblewrap's mounted folder where macOS has a link.
+
 **The repository is public, from 26.12.0.** `git clone https://github.com/yerlytech/ai-backbone.git` still works: GitHub sends the old address to the repository's new home. Report a security problem privately through the repository's Security tab (`SECURITY.md`).
 
 ## 26.12.0 — 2026-12-09

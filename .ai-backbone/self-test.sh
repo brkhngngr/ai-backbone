@@ -9073,10 +9073,18 @@ check "a refused mid-way commit puts the whole original project back" \
   "[ $rc -ne 0 ] && grep -q '^Not converted: the original layout, saved files and hooks are back' <<<\"\$out\" && [ ! -e '$tmp/cv47-refused/repo' ] && [ -d '$tmp/cv47-refused/.git' ] && [ \"\$(git -C '$tmp/cv47-refused' rev-parse HEAD)\" = '$cvhead' ] && [ -z \"\$(git -C '$tmp/cv47-refused' status --porcelain)\" ] && [ \"\$(git -C '$tmp/cv47-refused' ls-files | LC_ALL=C sort)\" = \"\$(cat '$tmp/cv47-files-before')\" ]"
 check "and restores repo/'s pre-existing hook and green tests" \
   "cmp -s '$tmp/cv47-refused/.git/hooks/pre-commit' '$tmp/cv47-hook-before' && ( cd '$tmp/cv47-refused' && just test )"
+# A registration prek 0.6.1 left in git's config moves with .git into repo/,
+# which keeps no prek config, and refused the commit that drops the backbone
+# files there (issue #15). This one refuses the way prek did.
+git config hook.prek-managed-pre-commit.event pre-commit
+git config hook.prek-managed-pre-commit.command 'echo "error: No prek configuration found"; exit 1'
+git config --add prek.managedhook pre-commit
 out=$(just shell-convert 2>&1); rc=$?
 check "convert on a clean, green project ends converted and says the way back" "[ $rc -eq 0 ] && grep -q '^Converted' <<<\"\$out\" && grep -q 'just shell-convert back' <<<\"\$out\" && [ \"\$(just _code-dir)\" = repo ]"
 check "and writes the public profile into repo/, not saved yet (spec 052)" \
   "grep -q '^Public profile of' <<<\"\$out\" && [ -f repo/AGENTS.md ] && [ -f repo/CONTRIBUTING.md ] && [ -f repo/.github/pull_request_template.md ] && ! git -C repo ls-files --error-unmatch AGENTS.md >/dev/null 2>&1"
+check "a prek registration in git's config is kept aside with the other hooks, not run in repo/ (issue #15)" \
+  "[ -z \"\$(git -C repo config --get-all prek.managedhook)\" ] && ! git -C repo config --get-regexp '^hook\\.prek-managed-' && [ -f repo/.git/hooks/pre-commit.before-shell ]"
 # The checks below are about the move alone, so the profile goes again, as an
 # agent that never filled it would remove it: saved, repo/'s AGENTS.md would
 # meet the shell's on the way back, which refuses a file that is in both.

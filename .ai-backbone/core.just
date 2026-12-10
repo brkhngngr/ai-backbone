@@ -6121,6 +6121,16 @@ _shell-hooks dir="":
     root_q=$(printf '%s' "$root" | sed "s/'/'\\\\''/g")
     hooks=$(git -C "$code" rev-parse --path-format=absolute --git-path hooks 2>/dev/null) || exit 0
     mkdir -p "$hooks"
+    # A prek registration in the repository's git config (prek 0.6.1; _prek-hooks
+    # says why) runs beside the files below, and it moves with .git: in a
+    # shell's repo/ and a group's repos/<name>/, which keep no prek config, it
+    # refused the commit that drops the backbone files, so shell-convert and
+    # group-add went back (issue #15). It becomes prek's files first, which the
+    # loop keeps aside as <hook>.before-shell like any earlier hook.
+    reg=$(git -C "$code" config --get-all prek.managedhook 2>/dev/null || true)
+    if [ -n "$reg" ] && command -v prek >/dev/null 2>&1; then
+      just -f "$root/Justfile" -d "$code" _prek-hooks $reg >/dev/null 2>&1 || true
+    fi
     layout=$(just _layout)
     group=""
     if [ "$layout" = group ] || [ "$layout" = forks ]; then group=yes; fi
