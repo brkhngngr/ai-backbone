@@ -48,7 +48,9 @@
 #     word at its place in the line, never a word anywhere or a line it saw before;
 #   - a refill planner writes only into a staging folder, and every file it wrote is checked
 #     like a queued job before it joins the queue; a refused one never does.
-# bash 3.2 and BSD tools (macOS) or GNU tools (Linux). Never Windows.
+# bash 3.2 and BSD tools (macOS) or GNU tools (Linux). Windows only through WSL2 (spec 055):
+# the dispatcher, the lanes and fleet-install need it. Git Bash on Windows runs `govern` and
+# `status` by hand, the quota reading, and says "needs WSL2" to fleet-install.
 
 FLEET_HOME=${FLEET_HOME:-$HOME/.cache/ai-backbone/fleet}
 J=$FLEET_HOME/jobs
@@ -105,8 +107,10 @@ blank() { [ -z "$(printf '%s' "$1" | tr -d ' \t')" ]; }
 mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null || echo 0; }
 
 # ── lanes on record: run/<job> holds pid=, pool=, repo=, started= ──
+gitbash() { case "$(os)" in MINGW*|MSYS*) return 0 ;; esac; return 1; }
 alive_lane() {  # the PID is alive and is a fleet lane, so a reused PID is not counted
   local c; kill -0 "$1" 2>/dev/null || return 1
+  gitbash && return 0   # Git Bash's ps knows no -o: kill -0 alone, as the routine's lock does
   c=$(ps -p "$1" -o command= 2>/dev/null)
   case "$c" in *"fleet.sh lane"*) return 0 ;; esac
   return 1
@@ -574,6 +578,7 @@ listening() {  # the TCP ports something listens on, one a line, as far as lsof 
 port_answers() { ( exec 3<>"/dev/tcp/127.0.0.1/$1" ) 2>/dev/null || ( exec 3<>"/dev/tcp/::1/$1" ) 2>/dev/null; }
 alive_fleet() {  # the PID is alive and is a fleet lane or a regate
   local c; kill -0 "$1" 2>/dev/null || return 1
+  gitbash && return 0
   c=$(ps -p "$1" -o command= 2>/dev/null)
   case "$c" in *"fleet.sh lane"*|*"fleet.sh regate"*) return 0 ;; esac
   return 1
@@ -1387,7 +1392,7 @@ init() {
 # running job is never stopped: a hold and the last-resort QUOTA-STOP only keep new starts back.
 has_provider() { local p; p=$(pool_var PROVIDER "$1"); case "${p%% *}" in ''|none) return 1 ;; esac; return 0; }
 provider_read() {  # pool, out file: the usage JSON in the file, else 1 and the reason printed
-  local spec kind arg pid i=0 rc
+  local spec kind arg pid watch rc i
   spec=$(pool_var PROVIDER "$1"); kind=${spec%% *}; arg=$(printf '%s' "${spec#"$kind"}" | tr -d ' \t'); arg=${arg:-$1}
   case "$kind" in
     codexbar) command -v codexbar > /dev/null 2>&1 || { echo "codexbar is not installed"; return 1; }
@@ -1395,9 +1400,19 @@ provider_read() {  # pool, out file: the usage JSON in the file, else 1 and the 
     *) echo "unknown provider '$kind' (codexbar or none)"; return 1 ;;
   esac
   pid=$!
-  while kill -0 "$pid" 2> /dev/null && [ $i -lt $((QUOTA_TIMEOUT_SEC * 5)) ]; do sleep 0.2; i=$((i + 1)); done
-  if kill -0 "$pid" 2> /dev/null; then kill "$pid" 2> /dev/null; echo "$kind gave no answer in $QUOTA_TIMEOUT_SEC s"; return 1; fi
+  # One watcher sleeps the limit, then stops the provider; a sleep polled five times a second
+  # started a program that often, and on Windows a 1 s limit took over 5 s. When the provider
+  # ends first, the sleep is stopped by its own number, kept in a file, and a .done file keeps
+  # a finished provider's number, which may be somebody else's by then, from being killed.
+  rm -f "$2.sleep" "$2.done" "$2.timeout"
+  ( sleep "$QUOTA_TIMEOUT_SEC" & echo "$!" > "$2.sleep"; wait "$!"; [ -e "$2.done" ] || { : > "$2.timeout"; kill "$pid" 2> /dev/null; } ) > /dev/null 2>&1 &
+  watch=$!
   wait "$pid"; rc=$?
+  : > "$2.done"
+  i=0; until [ -s "$2.sleep" ] || [ "$i" -ge 100 ]; do sleep 0.02; i=$((i + 1)); done
+  kill "$(cat "$2.sleep" 2> /dev/null)" 2> /dev/null; wait "$watch" 2> /dev/null
+  if [ -e "$2.timeout" ]; then rm -f "$2.sleep" "$2.done" "$2.timeout"; echo "$kind gave no answer in $QUOTA_TIMEOUT_SEC s"; return 1; fi
+  rm -f "$2.sleep" "$2.done"
   [ $rc -eq 0 ] || { echo "$kind failed (exit $rc)"; return 1; }
   [ -s "$2" ] || { echo "$kind printed nothing"; return 1; }
 }
@@ -1994,7 +2009,10 @@ fleet_install() {
   load_conf
   local sys name sec cmd f g st uid rec loaded
   sys=$(os)
-  case "$sys" in Darwin|Linux) ;; *) echo "fleet-install: $sys has no scheduler the fleet knows (launchd on macOS, systemd on Linux)"; exit 2 ;; esac
+  case "$sys" in Darwin|Linux) ;;
+    MINGW*|MSYS*|CYGWIN*) echo "fleet-install: needs WSL2 on Windows (the timers are launchd on macOS and systemd on Linux); run it inside WSL2"; exit 2 ;;
+    *) echo "fleet-install: $sys has no scheduler the fleet knows (launchd on macOS, systemd on Linux)"; exit 2 ;;
+  esac
   # The timers run the installed copy; FLEET_SRC lets a pass bring it up to date after a backbone update.
   install_self
   FLEET_CONF=$(cd "$(dirname "$FLEET_CONF")" && pwd)/$(basename "$FLEET_CONF")
