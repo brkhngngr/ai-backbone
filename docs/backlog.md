@@ -210,3 +210,4 @@ project's name: the backbone is public and knows no project (spec 024). A
 - [ ] 2026-12-11, n-b9d574: core.just: while GitHub was away
 - [ ] 2026-12-11, n-9ab372: core.just: back again
 - [ ] 2026-12-11, n-24921b: core.just: kept for the session
+- [ ] 2026-12-11, n-d8c77c: core.just: from a dirty clone
