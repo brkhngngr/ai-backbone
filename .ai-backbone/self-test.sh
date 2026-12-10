@@ -79,6 +79,22 @@ export AI_BACKBONE_BUDGET_PROJECTS="$tmp/no-projects" AI_BACKBONE_BUDGET_METER="
 export AI_BACKBONE_UPSTREAM_CACHE="$tmp/upstream-cache"
 mkdir -p "$AI_BACKBONE_UPSTREAM_CACHE"
 mkdir -p "$tmp/T"; export TMPDIR="$tmp/T"
+# Nor another suite's stand-in opencode services. A delegate run and a review
+# note the opencode services alive on the machine and stop every new one; two
+# suites at once saw each other's stand-ins and stopped them (measured on four
+# runs of one commit, 2026-12-10). The scope narrows both to this run's folder.
+export AI_BACKBONE_OPENCODE_SCOPE="$tmp"
+# A stand-in service of another suite: it lives outside this run's folder.
+# oc_foreign <dir-var> <pid-var> starts one; oc_foreign_stop ends it.
+oc_foreign() {
+  local d
+  d=$(TMPDIR=$(dirname "$tmp") mktemp -d) || return 1
+  printf '#!/bin/sh\nwhile :; do sleep 1; done\n' > "$d/opencode"; chmod +x "$d/opencode"
+  perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' "$d/opencode" serve --service </dev/null >/dev/null 2>&1 &
+  printf -v "$2" '%s' "$!"; printf -v "$1" '%s' "$d"
+  sleep 0.3
+}
+oc_foreign_stop() { kill -KILL "$2" 2>/dev/null || true; rm -rf "$1"; }
 # spec 041: no check calls the real keychain, Secret Service, or this machine's
 # secret files. Recipes see a fake store and an empty home.
 export AI_BACKBONE_KEYSTORE="$tmp/keystore"
@@ -7423,6 +7439,18 @@ check "a new process with 'opencode serve --service' in its command line, not th
   "[ -n \"\$ddecoy\" ] && kill -0 \"\$ddecoy\" 2>/dev/null && ! grep -q \"opencode service \$ddecoy\" <<<\"\$d_out\""
 if [ -n "$ddecoy" ]; then kill "$ddecoy" 2>/dev/null || true; fi
 if [ -n "$dsvc" ]; then kill -KILL "$dsvc" 2>/dev/null || true; fi
+# Another suite's service, there while this run's worker starts its own, is
+# neither stopped nor named: it is not this run's.
+d_new ocforeign
+oc_foreign ocf_dir ocf_pid
+d_run ocservice opencode "" delegate "add a line"
+dsvc2=$(cat "$dprompt.ocservice" 2>/dev/null || true)
+check "an opencode service of another suite is left alone and not named by a delegate run, beside the one this run started" \
+  "[ \$d_rc -eq 0 ] && kill -0 \"\$ocf_pid\" 2>/dev/null && ! grep -q \"opencode service \$ocf_pid\" <<<\"\$d_out\" && grep -qx \"stopped opencode service \$dsvc2 this run started\" <<<\"\$d_out\""
+oc_foreign_stop "$ocf_dir" "$ocf_pid"
+ddecoy=$(cat "$dprompt.ocdecoy" 2>/dev/null || true)
+if [ -n "$ddecoy" ]; then kill "$ddecoy" 2>/dev/null || true; fi
+if [ -n "$dsvc2" ]; then kill -KILL "$dsvc2" 2>/dev/null || true; fi
 perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' "$dbin/opencode" serve --service </dev/null >/dev/null 2>&1 &
 dpre=$!
 sleep 0.3
@@ -8380,6 +8408,17 @@ check "a new process with 'opencode serve --service' in its command line, not th
   "[ -n \"\$rdecoy\" ] && kill -0 \"\$rdecoy\" 2>/dev/null && ! grep -q \"opencode service \$rdecoy\" <<<\"\$r_out\""
 if [ -n "$rdecoy" ]; then kill "$rdecoy" 2>/dev/null || true; fi
 if [ -n "$rsvc" ]; then kill -KILL "$rsvc" 2>/dev/null || true; fi
+rsv="$rv/ocforeign"; rm -rf "$rsv"; mkdir -p "$rsv"
+oc_foreign rcf_dir rcf_pid
+r_from_key
+r_run REVIEW_FAKE_OC_SERVICE="$rsv" -- review-week
+rsvc2=$(cat "$rsv/service.pid" 2>/dev/null || true)
+check "an opencode service of another suite is left alone and not named by a review, beside the one this review started" \
+  "[ \$r_rc -eq 0 ] && kill -0 \"\$rcf_pid\" 2>/dev/null && ! grep -q \"opencode service \$rcf_pid\" <<<\"\$r_out\" && grep -qx \"stopped opencode service \$rsvc2 this run started\" <<<\"\$r_out\""
+oc_foreign_stop "$rcf_dir" "$rcf_pid"
+rdecoy=$(cat "$rsv/decoy.pid" 2>/dev/null || true)
+if [ -n "$rdecoy" ]; then kill "$rdecoy" 2>/dev/null || true; fi
+if [ -n "$rsvc2" ]; then kill -KILL "$rsvc2" 2>/dev/null || true; fi
 perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' "$rbin/opencode" serve --service </dev/null >/dev/null 2>&1 &
 rpre=$!
 sleep 0.3

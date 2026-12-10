@@ -610,6 +610,9 @@ class KimiReadOnly:
 # whose argv is opencode, or an interpreter running a file named opencode,
 # then serve, then --service; a service is its PID and its start time, so a
 # reused PID is not the one noted. Never matched or stopped by name.
+# AI_BACKBONE_OPENCODE_SCOPE, when set, narrows the rule to the opencode that
+# lives under that folder (the self-test's own temp folder, so two suites on
+# one machine never stop each other's stand-ins); unset, nothing is narrowed.
 OC_INTERPRETERS = re.compile(r"^(sh|bash|zsh|dash|node|bun|perl|python[0-9.]*)$")
 
 
@@ -629,6 +632,9 @@ def opencode_services():
         if len(fields) < i + 3 or os.path.basename(fields[i]) != "opencode" or fields[i + 1] != "serve":
             continue
         if "--service" not in fields[i + 2:]:
+            continue
+        scope = os.environ.get("AI_BACKBONE_OPENCODE_SCOPE", "")
+        if scope and not fields[i].startswith(scope + "/"):
             continue
         try:
             start = subprocess.run(["ps", "-o", "lstart=", "-p", fields[0]],
