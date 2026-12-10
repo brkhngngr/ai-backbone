@@ -151,3 +151,4 @@ project's name: the backbone is public and knows no project (spec 024). A
 - [ ] 2026-12-09, n-24c27c: just save in a root repo said nothing new to save while an untracked file under src/ was present; likely same as n-0e8f1b
 - [ ] 2026-12-09, n-791415: just save in a group root repo said nothing new to save while a tracked, modified file was present; same as n-0e8f1b but on a tracked edit, not only untracked
 - [ ] 2026-12-10, n-cef3a0: core.just: to cloud
+- [ ] 2026-12-10, n-811652: core.just: told so
