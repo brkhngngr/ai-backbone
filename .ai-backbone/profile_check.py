@@ -43,8 +43,10 @@ Callers: `just repo-check` (groups.py, the files of the working tree),
 no ref of origin has) and for the hooks the shell writes into the repository
 (push: what a push sends; staged: what a commit adds). It prints one line
 per hit, the kind, a tab and the place, never the matched text. A forks
-shell, a fork or the backbone inside a group, the shell's own repository, and
-public_check = false are exempt, as for repo-check.
+shell, a fork or the backbone inside a group, and public_check = false are exempt, as for repo-check. The shell's own
+repository (a group) meets the names only when `visibility = "private"` is
+written at the top of project.toml, or the forge says private; public or
+unknown gets the full check.
 
 A group repository registered with visibility = "private" is checked for private
 names only. What a push sends is let through on that word only when the real
@@ -369,16 +371,28 @@ def url_visibility(url):
     return {"true": "private", "false": "public"}.get(answer, "")
 
 
+def declared_visibility(root, repo):
+    """The visibility written for this repository: its table in a group's
+    project.toml, or for the shell's own repository the top-level key."""
+    if repo == root:
+        return read_config(root).get("visibility", "")
+    return registered(root, repo).get("visibility", "")
+
+
 def stays_private(root, repo, mode, remote):
     """Whether the kinds only a public repository must not hold are let through."""
-    if registered(root, repo).get("visibility") != "private" or mode == "tree":
+    declared = declared_visibility(root, repo)
+    if repo == root and declared != "public" and mode in ("range", "push"):
+        pass  # the shell's own repository: the forge may say private without a word written
+    elif declared != "private" or mode == "tree":
         return False
     if mode == "staged":  # nothing leaves yet; the push asks the remote
         return True
     found = {url_visibility(url) for url in push_urls(repo, remote)}
-    if "public" in found:
+    if "public" in found and declared == "private":
+        what = "the group shell" if repo == root else f"repos/{project_name(repo)}"
         raise VisibilityError(
-            f"repos/{project_name(repo)} is registered as private, but its remote is public. "
+            f"{what} is registered as private, but its remote is public. "
             'Make the remote private, or write visibility = "public" in .ai-backbone/project.toml.')
     return found == {"private"}
 
@@ -393,8 +407,6 @@ def exempt(root, repo):
         return "not a shell's public repository"
     if config.get("public_check") is False:
         return "public_check = false"
-    if repo == root:
-        return "the shell's own private repository"
     if layout == "group":
         table = registered(root, repo)
         if table.get("kind") in ("fork", "backbone"):
@@ -596,7 +608,7 @@ def scan(root, repo, mode, arg="", refs=""):
         raise LeakError(f"unknown mode {mode}: say range, push REMOTE, staged or tree")
     if private:
         return [hit for hit in scanner.hits if hit[0] not in PUBLIC_ONLY]
-    if (mode in ("range", "push") and registered(root, repo).get("visibility") == "private"
+    if (mode in ("range", "push") and declared_visibility(root, repo) == "private"
             and any(kind in PUBLIC_ONLY for kind, _ in scanner.hits)):
         print("The remote could not be confirmed as private, "
               "so the full check for a public repository ran.", file=sys.stderr)

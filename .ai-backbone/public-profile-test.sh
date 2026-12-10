@@ -253,11 +253,12 @@ git -C repos/lkp rm -qr .claude NOTES.md; git -C repos/lkp commit -q --no-verify
 out=$(just _public-ready lkp 2>&1); rc=$?
 check "the check before turning public reads the history a private remote already has" \
   "[ $rc -ne 0 ] && grep -q '  machine-path in NOTES.md (commit ' <<<\"\$out\""
-# The group shell's own repository is private whatever its files are: the
-# backbone and .claude/ are what it exists to hold, so only secrets and private
-# names are read, as for any push (docs/shells.md). A repos/<name> registered
-# public keeps the whole check.
-printf 'layout = "group"\n\n[repos.lks]\nkind = "own"\nvisibility = "public"\nremote = "../lks.git"\n' > .ai-backbone/project.toml
+# The group shell's own repository holds the backbone and .claude/ by design, so
+# once it is known private (visibility = "private" at the top of project.toml,
+# on a private remote) only secrets and private names are read, as for any push
+# (docs/shells.md). Marked public, or not known, it gets the whole check, as a
+# repos/<name> registered public does.
+printf 'layout = "group"\nvisibility = "private"\n\n[repos.lks]\nkind = "own"\nvisibility = "public"\nremote = "../lks.git"\n' > .ai-backbone/project.toml
 git init -q --bare -b main "$tmp/lks.git"; git init -q -b main repos/lks
 git -C repos/lks remote add origin "$tmp/lks.git"
 mkdir -p repos/lks/.claude && printf '{}\n' > repos/lks/.claude/settings.json
@@ -278,6 +279,13 @@ lks_was=$(lks_shell "$lks_branch")
 out=$(just publish shell 2>&1); rc=$?
 check "a secret committed in the group shell is still refused" \
   "[ $rc -ne 0 ] && grep -qF 'a GitHub token in shell-key.txt' <<<\"\$out\" && [ \"\$(lks_shell \"$lks_branch\")\" = '$lks_was' ]"
+git reset -q --hard HEAD~1
+sed -i 's/^visibility = "private"$/visibility = "public"/' .ai-backbone/project.toml
+git add -f .ai-backbone/project.toml
+git commit -q --no-verify -m "chore: the shell is marked public"
+out=$(just publish shell 2>&1); rc=$?
+check "a group shell marked public still gets backbone-entry refused" \
+  "[ $rc -ne 0 ] && grep -q 'backbone-entry in ' <<<\"\$out\" && [ \"\$(lks_shell \"$lks_branch\")\" = '$lks_was' ]"
 git reset -q --hard HEAD~1
 out=$(just publish lks 2>&1); rc=$?
 check "a repos/<name> registered public that tracks .claude/ is still refused with backbone-entry" \

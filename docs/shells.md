@@ -81,9 +81,8 @@ a plain `git push` for what it sends, and `just publish` reads it again
 after a `git commit --no-verify`. There is no allow-list: a README that
 names a machine path in an example is changed in the project. A leak in a
 commit not yet public stays refused after a later commit deletes it, as a
-secret does. A forks shell, a fork or the backbone in a group, the group
-shell's own repository (it exists to hold the backbone files; `just publish shell`
-reads it for secrets and private names only), and `public_check = false` are exempt. The lists live in one file,
+secret does. A forks shell, a fork or the backbone in a group, and
+`public_check = false` are exempt. The lists live in one file,
 `.ai-backbone/profile_check.py`, which `just repo-check` reads too.
 
 A group repository registered with `visibility = "private"` may hold the first
@@ -91,6 +90,13 @@ three kinds; secrets and private names are refused there too. Before a push, the
 real remote is asked (`gh`; a folder on this machine counts as private). A public
 remote behind a private registration is refused, and one that cannot be confirmed
 as private gets the full check. No `visibility` written means public.
+
+The group shell's own repository holds the backbone files by design, so it is
+read like a private repository only when it is known to be private: write
+`visibility = "private"` at the top of `.ai-backbone/project.toml` (above any
+`[repos.*]` table) and `just publish shell` checks the remote the same way, or
+leave it out and the forge's answer decides. A shell marked `public`, on a
+public remote, or whose remote cannot be confirmed gets the full check.
 
 To turn a private group repository public, in this order:
 

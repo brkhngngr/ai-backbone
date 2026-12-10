@@ -5793,7 +5793,8 @@ publish name="":
       exit 1 ;;
     esac
     # The group shell's own push meets the scan too: secrets and private names
-    # (profile_check.py leaves the shell's own repository out of the public kinds).
+    # (profile_check.py leaves the public kinds out only when the shell's remote is
+    # known private: visibility = "private" in project.toml, or the forge's answer).
     if [ -n "$shell_self" ] && git remote get-url origin >/dev/null 2>&1; then
       just _publish-scan . range || exit 1
     fi
@@ -6079,7 +6080,7 @@ _publish-scan dir mode arg="":
     # Spec 052: what the public repository's files and outgoing commits must
     # never hold (a backbone entry or recipe, a machine path, a private name),
     # from the one list in profile_check.py that repo-check reads too. Exempt there:
-    # a forks shell, a fork or the backbone in a group, the shell's own repository, public_check = false. A
+    # a forks shell, a fork or the backbone in a group, public_check = false. A
     # group repository registered private, on a private remote, meets the names only.
     leaked=""
     case "$mode" in
