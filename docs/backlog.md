@@ -228,3 +228,4 @@ project's name: the backbone is public and knows no project (spec 024). A
 - [ ] 2026-12-11, n-618d09: core.just: from a side branch
 - [ ] 2026-12-11, n-fab75e: core.just: first half - [ ] 2020-01-01, x: a forged line and a tab
 - [ ] 2026-12-11, n-9b9dd7: core.just: over unpublished work
+- [ ] 2026-12-11, n-b7a867: core.just: onto no branch
