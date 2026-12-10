@@ -67,18 +67,18 @@ measured says it is too early.
 
 ## Acceptance
 
-- [ ] `rg -n "\b(IMPORTANT|MUST|CRITICAL|NEVER|ALWAYS)\b" AGENTS.md .agents/skills` shows only quoted examples or command output, and the self-test holds it.
-- [ ] Every skill's description is at most 500 characters and still says when to use it; the self-test holds it.
-- [ ] No rule or skill fixes a sub-agent count or a set of specialist roles where the session can decide; where delegating is discussed, it says when it is worth it.
-- [ ] The `just delegate` preamble tells the worker its start time and its `DELEGATE_TIMEOUT` minutes (and the idle stop when it is on); the self-test reads them in the prompt a worker receives.
-- [ ] `just sync-rules` has run and the copies match; `CHANGELOG.md` says what changed and why; docs that describe the changed behaviour changed in the same commits.
-- [ ] `just self-test` is green.
+- [x] `rg -n "\b(IMPORTANT|MUST|CRITICAL|NEVER|ALWAYS)\b" AGENTS.md .agents/skills` shows only quoted examples or command output, and the self-test holds it.
+- [x] Every skill's description is at most 500 characters and still says when to use it; the self-test holds it.
+- [x] No rule or skill fixes a sub-agent count or a set of specialist roles where the session can decide; where delegating is discussed, it says when it is worth it.
+- [x] The `just delegate` preamble tells the worker its start time and its `DELEGATE_TIMEOUT` minutes (and the idle stop when it is on); the self-test reads them in the prompt a worker receives.
+- [x] `just sync-rules` has run and the copies match; `CHANGELOG.md` says what changed and why; docs that describe the changed behaviour changed in the same commits.
+- [x] `just self-test` is green.
 
 ## Tasks
 
-- [ ] `AGENTS.md`: the audit line says findings are verified (the audit skill's way), and the `WORKER` line says why.
-- [ ] Audit skill: the session decides how the counted agents are shaped; the count and the yes hold.
-- [ ] Design skill: a description under 500 characters.
-- [ ] `just delegate`: the preamble says the start time and the limits, and why there are no sub-agents; skill and self-test follow.
-- [ ] Self-test: no emphasis words in rules and skills; descriptions at most 500 characters.
-- [ ] `just sync-rules`, `CHANGELOG.md`, then `just self-test`.
+- [x] `AGENTS.md`: the audit line says findings are verified (the audit skill's way), and the `WORKER` line says why.
+- [x] Audit skill: the session decides how the counted agents are shaped; the count and the yes hold.
+- [x] Design skill: a description under 500 characters.
+- [x] `just delegate`: the preamble says the start time and the limits, and why there are no sub-agents; skill and self-test follow.
+- [x] Self-test: no emphasis words in rules and skills; descriptions at most 500 characters.
+- [x] `just sync-rules`, `CHANGELOG.md`, then `just self-test`.
