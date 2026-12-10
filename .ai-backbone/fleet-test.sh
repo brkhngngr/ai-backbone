@@ -739,7 +739,7 @@ fl_t_start=$SECONDS
 env FLEET_HOME="$fqs" FLEET_CONF="$fl/quota-slow.conf" FLEET_DELEGATE="$fl/delegate" FL="$fl" PATH="$fl/slowbin:$fl/devbin:$PATH" bash "$fleet_sh" govern > /dev/null 2>&1
 fl_t_took=$((SECONDS - fl_t_start))
 check "a provider that gives no answer ends the reading at its limit, and the pool reads UNREAD with the reason"   "[ $fl_t_took -le 10 ] && grep -qx 'state=UNREAD' '$fqs/quota/alpha.state' && grep -q '^reason=codexbar gave no answer in 1 s' '$fqs/quota/alpha.state'"
-check "the wait is one background sleep, not a sleep every fifth of a second, and no helper file is left"   "! grep -qx '0.2' '$fl/sleep-calls.log' && [ -z \"\$(ls '$fqs/quota' | tr ' ' '\n' | sed -n '/\.\(sleep\|done\|timeout\)$/p')\" ]"
+check "the wait is one background sleep, not a sleep every fifth of a second, and no helper file is left"   "! grep -qx '0.2' '$fl/sleep-calls.log' && [ -z \"\$(ls '$fqs/quota' | tr ' ' '\n' | grep -E '\.(sleep|done|timeout)$')\" ]"
 # A usage that leaves no room: no new job starts and a QUOTA-HOLD line is written, while a
 # running job's lane is left alone. A pool with provider none is never held.
 mkdir -p "$fq/run" "$fq/jobs/alpha" "$fq/jobs/beta"
