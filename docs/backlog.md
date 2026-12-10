@@ -222,3 +222,4 @@ project's name: the backbone is public and knows no project (spec 024). A
 - [ ] 2026-12-11, n-36f302: core.just: the next note
 - [ ] 2026-12-11, n-2e6039: core.just: the one after
 - [ ] 2026-12-11, n-6315b9: core.just: answer lost
+- [ ] 2026-12-11, n-17b4e1: core.just: from a linked worktree
