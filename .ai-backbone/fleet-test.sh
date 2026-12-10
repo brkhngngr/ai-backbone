@@ -9,7 +9,21 @@ fl="$tmp/fleet"; fr="$fl/repo"; fleet_sh="$root/.ai-backbone/fleet.sh"
 # beats every cargo config; the sccache checks below set their own.
 fl_rw_had=${RUSTC_WRAPPER+x}; fl_rw=${RUSTC_WRAPPER-}; export RUSTC_WRAPPER=""
 mkdir -p "$fl/bin" "$fl/devbin" "$fl/logs"
+# The helper must show as yes in ps -o comm. A link to sleep does on macOS, whose ps
+# names the process by the path it was started as (a script shows as sh there). On
+# Ubuntu 26.04 sleep is uutils coreutils, one binary that refuses to run under another
+# name, so the link exits at once (issue #15); Linux names a script by its own file.
 ln -s "$(command -v sleep)" "$fl/bin/yes"
+if ! "$fl/bin/yes" 0 > /dev/null 2>&1; then
+  rm -f "$fl/bin/yes"
+  cat > "$fl/bin/yes" <<'EOF'
+#!/bin/sh
+trap 'kill "$c" 2>/dev/null; exit 0' TERM INT
+sleep "$@" & c=$!
+wait "$c"
+EOF
+  chmod +x "$fl/bin/yes"
+fi
 cat > "$fl/fleet.conf" <<EOF
 POOLS="alpha"
 WORKER_alpha=claude

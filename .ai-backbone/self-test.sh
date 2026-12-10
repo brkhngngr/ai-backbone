@@ -9235,12 +9235,18 @@ if command -v lsof >/dev/null 2>&1; then
   wport=$("$py" -I -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
   ( cd "$wk/inside" && exec "$py" -m http.server --bind 127.0.0.1 "$wport" >/dev/null 2>&1 ) &
   walk_srv=$!
-  i=0; while ! lsof -nP -iTCP:"$wport" -sTCP:LISTEN >/dev/null 2>&1 && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done
-  just -f "$root/Justfile" _listeners "$wk/inside" > "$wk/inside.out" 2>&1
+  # Wait until _listeners itself names the server, not only until the port listens: one
+  # snapshot on a busy macOS runner once came back without it (issue #15). On a failure
+  # the check shows both lists, not an earlier check's output.
+  walk_named() {
+    just -f "$root/Justfile" _listeners "$wk/inside" > "$wk/inside.out" 2>&1
+    grep -qE "^$walk_srv [^ ]+ $wport\$" "$wk/inside.out"
+  }
+  i=0; while ! walk_named && [ $i -lt 100 ]; do sleep 0.2; i=$((i+1)); done
   just -f "$root/Justfile" _listeners "$wk/outside" > "$wk/outside.out" 2>&1
   suite_stop "$walk_srv"
   check "the listeners inside a folder are named with their port, and only those" \
-    "grep -qE '^$walk_srv [^ ]+ $wport\$' '$wk/inside.out' && ! grep -q ' $wport\$' '$wk/outside.out'"
+    "{ grep -qE '^$walk_srv [^ ]+ $wport\$' '$wk/inside.out' && ! grep -q ' $wport\$' '$wk/outside.out'; } || { echo 'server $walk_srv on $wport; inside:'; cat '$wk/inside.out'; echo 'outside:'; cat '$wk/outside.out'; false; }"
   check "the delegate report names what is left listening in the repository" \
     "grep -q 'left listening: \$lp \$lc \$lport' '$root/.ai-backbone/core.just'"
 else
