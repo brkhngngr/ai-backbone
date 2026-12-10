@@ -191,3 +191,4 @@ project's name: the backbone is public and knows no project (spec 024). A
 - [ ] 2026-12-10, n-2a79c8: core.just: hooks again
 - [ ] 2026-12-10, n-ccf495: core.just: refused
 - [ ] 2026-12-10, n-5be616: core.just: checks pass again
+- [ ] 2026-12-10, n-36cee1: core.just: a harmless line first
