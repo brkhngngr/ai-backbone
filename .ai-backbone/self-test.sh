@@ -185,7 +185,7 @@ lane_wants() {
     all) return 0 ;;
     rest)
       case "$id" in
-        project|budget|save|clone|local|stable|session|radar|lint|plain|checks|build|flutter|ideas|notes|b27|b28|walk|fleet|fleetdisk|ports|panel|clash|profile|leaks|clean|inbox|recall) return 0 ;;
+        project|budget|save|clone|local|stable|session|radar|lint|plain|checks|build|flutter|ideas|notes|b27|b28|walk|fleet|fleetdisk|ports|panel|clash|profile|leaks|clean|inbox|recall|doctorwin) return 0 ;;
       esac
       return 1 ;;
     delegate) [ "$id" = delegate ] || [ "$id" = sccache ] || [ "$id" = sbxgit ] || [ "$id" = slots ]; return ;;
@@ -196,6 +196,8 @@ lane_wants() {
     shell) [ "$id" = shell ]; return ;;
     notes) [ "$id" = notes ]; return ;;
     local) [ "$id" = local ]; return ;;
+    doctorwin) [ "$id" = doctorwin ]; return ;;
+    setup) [ "$id" = setup ]; return ;;
     walk) [ "$id" = walk ]; return ;;
     review) [ "$id" = review ]; return ;;
     fleet) [ "$id" = fleet ]; return ;;
@@ -4185,6 +4187,57 @@ check "the backbone's name check knows a shell's repositories, not the shell" "n
 # from the kinds of the commits since the last one, written into CHANGELOG.md,
 # tagged, and carried to GitHub with the backup. A throwaway project; the
 # commits planted below skip the hooks, the release commit does not.
+fi
+if lane_wants doctorwin; then
+section "doctor and setup.sh in Git Bash on Windows (spec 055)"
+# Git Bash says MINGW64_NT from `uname -s`; a stand-in says it here. The PATH
+# holds the stand-ins, the system and just, and no uv, so what doctor says about
+# a missing uv is the line under test. HOME and git's own files are a folder of
+# this suite's, so what the person's machine sets does not reach a check.
+dw="$tmp/dw"; ( cd "$root" && just new-project "$dw" ) >/dev/null 2>&1
+dwb="$tmp/dw-bin"; dwh="$tmp/dw-home"; mkdir -p "$dwb" "$dwh"
+printf '#!/bin/sh\necho MINGW64_NT-10.0-26300\n' > "$dwb/uname"; chmod +x "$dwb/uname"
+ln -s "$(command -v just)" "$dwb/just"
+printf '[core]\n\tlongpaths = true\n' > "$dwh/gitconfig"
+cd "$dw" || exit 1
+dwd() { env HOME="$dwh" GIT_CONFIG_GLOBAL="$dwh/gitconfig" GIT_CONFIG_NOSYSTEM=1 PATH="$dwb:/usr/bin:/bin" just doctor 2>&1; }
+dwl() { env HOME="$dwh" GIT_CONFIG_GLOBAL="$dwh/gitconfig" GIT_CONFIG_NOSYSTEM=1 PATH="$dwb:$PATH" just doctor 2>&1; }
+check "on Git Bash doctor gives winget lines, not brew or xcode-select" "says 'MISS  uv +-> winget install --id astral-sh.uv -e' dwd && ! says 'brew install gh|xcode-select' dwd"
+mkdir -p "$tmp/dw-linux"; printf '#!/bin/sh
+echo Linux
+' > "$tmp/dw-linux/uname"; chmod +x "$tmp/dw-linux/uname"
+check "and on any other system it gives none" "! says 'winget|core.longpaths|eol=lf|Git Bash' env HOME='$dwh' GIT_CONFIG_GLOBAL=/dev/null PATH='$tmp/dw-linux:$PATH' just doctor"
+check "a clean Git Bash setup has nothing to warn about" "! says '^  warn  (core.longpaths|.gitattributes|CRLF|perl|find|sort)' dwl"
+mkdir -p "$tmp/dw-sort"; printf '#!/bin/sh\nexec /usr/bin/sort "$@"\n' > "$tmp/dw-sort/sort"; chmod +x "$tmp/dw-sort/sort"
+check "a find or sort that is not Git's says to run it from Git Bash" "says 'sort is not Git.s: run this from Git Bash' env HOME='$dwh' GIT_CONFIG_GLOBAL='$dwh/gitconfig' PATH='$tmp/dw-sort:$dwb:$PATH' just doctor"
+mkdir -p "$tmp/dw-perl"; printf '#!/bin/sh\nexit 1\n' > "$tmp/dw-perl/perl"; chmod +x "$tmp/dw-perl/perl"
+check "a perl without Encode is said, because publish refuses without it" "says 'perl with the Encode module is missing' env HOME='$dwh' GIT_CONFIG_GLOBAL='$dwh/gitconfig' PATH='$tmp/dw-perl:$dwb:$PATH' just doctor"
+check "git's long paths being off is said, with the line that turns them on" "says 'core.longpaths is off.*git config --global core.longpaths true' env HOME='$dwh' GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 PATH='$dwb:$PATH' just doctor"
+cp .gitattributes "$tmp/dw-gitattributes"; printf '* text=auto\n' > .gitattributes
+check "a .gitattributes without eol=lf is said" "says 'no .\* text=auto eol=lf. line' dwl"
+cp "$tmp/dw-gitattributes" .gitattributes
+printf 'echo hi\r\n' > .ai-backbone/crlf-test.sh
+check "a shell file with CRLF is named" "says 'CRLF line endings in .*crlf-test.sh' dwl"
+rm -f .ai-backbone/crlf-test.sh
+# The background work asks for nohup and nice before using them: Git for Windows may lack either.
+check "no recipe starts nohup or nice without asking whether it is there" "! grep -nE '^[^#]*(\(|if |\\$\() *(nohup|nice) -?[a-z0-9]' '$root/.ai-backbone/core.just'"
+check "the skill hash sorts in the C locale, so every machine hashes the same" "grep -q 'find . -type f | LC_ALL=C sort' '$root/.ai-backbone/core.just'"
+# setup.sh on Git Bash: winget installs what is missing, and nothing else is tried.
+fw="$tmp/dw-fakes"; mkdir -p "$fw"
+printf '#!/bin/sh\necho MINGW64_NT-10.0-26300\n' > "$fw/uname"
+printf '#!/bin/sh\necho "$*" >> "$WINGET_LOG"\n' > "$fw/winget"
+for t in prek graphify; do printf '#!/bin/sh\necho "fake %s $*"\n' "$t" > "$fw/$t"; done
+chmod +x "$fw"/*
+# The system folder is its own, as in the setup.sh section: a packaged just or uv in /usr/bin would be found.
+mkdir -p "$tmp/dw-sys"; for t in git awk sort head cat mkdir chmod rm sed grep tr; do printf '#!/bin/sh
+exec "%s" "$@"
+' "$(command -v $t)" > "$tmp/dw-sys/$t"; chmod +x "$tmp/dw-sys/$t"; done
+rm -rf "$tmp/dw-sethome"; mkdir -p "$tmp/dw-sethome"
+dwout=$(HOME="$tmp/dw-sethome" PATH="$fw:$tmp/dw-sys" WINGET_LOG="$tmp/dw-winget.log" "$(command -v sh)" "$root/.ai-backbone/setup.sh" -y 2>&1) || true
+check "setup.sh on Git Bash asks winget for what is missing, by package id" "grep -q 'install --id astral-sh.uv -e' '$tmp/dw-winget.log' && grep -q 'install --id Casey.Just -e' '$tmp/dw-winget.log' && grep -q 'install --id GitHub.cli -e' '$tmp/dw-winget.log'"
+check "and not for git, which is there, nor through curl or brew" "! grep -q Git.Git '$tmp/dw-winget.log' && ! grep -qE 'curl|brew' <<<\"\$dwout\""
+check "and says to open a new Git Bash when uv is still not on the PATH" "grep -q 'open a new one' <<<\"\$dwout\""
+cd "$root" || exit 1
 fi
 if lane_wants versions; then
 section "project versions (spec 016)"

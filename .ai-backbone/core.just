@@ -453,10 +453,27 @@ doctor:
         printf "  MISS  %-10s -> %s\n" "$1" "$2"; return 1
       fi
     }
+    # Git Bash on Windows (spec 055): the install lines are winget's, and the
+    # shell's own find and sort must be Git's, not System32's, which a
+    # PowerShell or cmd start can put first.
     echo "Tools:"
-    check git      "xcode-select --install   (macOS)  |  apt install git"         || missing=1
-    check gh       "brew install gh          |  see cli.github.com"               || missing=1
-    check uv       "curl -LsSf https://astral.sh/uv/install.sh | sh"              || missing=1
+    win=""
+    case "$(uname -s 2>/dev/null)" in MINGW*|MSYS*) win=1 ;; esac
+    if [ -n "$win" ]; then
+      for t in find sort; do
+        case "$(command -v "$t")" in
+          /usr/bin/*|/bin/*) ;;
+          *) echo "  warn  $t is not Git's: run this from Git Bash (Start menu > Git Bash), not from PowerShell or cmd"; break ;;
+        esac
+      done
+      check git      "winget install --id Git.Git -e"                               || missing=1
+      check gh       "winget install --id GitHub.cli -e"                            || missing=1
+      check uv       "winget install --id astral-sh.uv -e"                          || missing=1
+    else
+      check git      "xcode-select --install   (macOS)  |  apt install git"         || missing=1
+      check gh       "brew install gh          |  see cli.github.com"               || missing=1
+      check uv       "curl -LsSf https://astral.sh/uv/install.sh | sh"              || missing=1
+    fi
     check graphify "uv tool install graphifyy"                                    || missing=1
     check prek     "uv tool install prek"                                         || missing=1
     # RustSec's own reader (n-2ed2cf). The pin is the cargo-audit row.
@@ -479,6 +496,20 @@ doctor:
         echo "  warn  $tool $have is older than its pin $pin in docs/upstream.toml -> just tools-update"
       fi
     done <<< "$(just _tool-pins)"
+    # Git Bash: what the publish scan, the line endings and long paths need.
+    # Said, never changed: the person's git settings are theirs.
+    if [ -n "$win" ]; then
+      perl -MEncode -e1 >/dev/null 2>&1 || echo "  warn  perl with the Encode module is missing: just publish refuses without it. Git for Windows ships it under /usr/bin; reinstall Git for Windows (winget install --id Git.Git -e)"
+      [ "$(git config --get core.longpaths 2>/dev/null)" = true ] || echo "  warn  core.longpaths is off: a path past 260 characters (node_modules) fails -> git config --global core.longpaths true"
+      if [ -f .gitattributes ] && grep -qE '^\*[[:space:]]+text=auto[[:space:]]+eol=lf' .gitattributes; then :
+      else echo "  warn  .gitattributes has no '* text=auto eol=lf' line: Git for Windows checks files out with CRLF and bash reads the CR as part of a word -> just template-update"; fi
+      crlf=""
+      for f in .ai-backbone/core.just .ai-backbone/*.sh; do
+        # grep takes the CR off the line in Git Bash, so the bytes are counted.
+        [ -f "$f" ] && [ "$(tr -d '\r' < "$f" | wc -c)" -ne "$(wc -c < "$f")" ] && crlf="${crlf:+$crlf, }$f"
+      done
+      if [ -n "$crlf" ]; then echo "  warn  CRLF line endings in $crlf: bash cannot read them -> git config --global core.autocrlf input, then check the files out again"; fi
+    fi
     echo
     echo "  note  prek downloads the secret scanner itself. Nothing else to install."
     echo
@@ -1634,7 +1665,8 @@ _session-start-body:
         if [ -f "$r/graphify-out/graph.json" ] && [ "$(cat "$r/graphify-out/.head" 2>/dev/null)" = "$rhead" ]; then
           mapped=$((mapped+1))
         elif command -v graphify >/dev/null 2>&1 && [ -z "${AI_BACKBONE_NO_MAP:-}" ]; then
-          (nohup just _map-refresh "$PWD/$r" >/dev/null 2>&1 &)
+          nh=""; command -v nohup >/dev/null 2>&1 && nh=nohup
+          ($nh just _map-refresh "$PWD/$r" >/dev/null 2>&1 &)
           started=$((started+1))
         fi
       done
@@ -6188,7 +6220,8 @@ _shell-hooks dir="":
       '# Written by the shell around this repository (ai-backbone spec 049):' \
       '# refresh the code map graphify query reads, in the background.' \
       'top=$(git rev-parse --show-toplevel) || exit 0' \
-      "(nohup just -f '$root_q/Justfile' -d '$root_q' _map-refresh \"\$top\" >/dev/null 2>&1 &)" \
+      'nh=""; command -v nohup >/dev/null 2>&1 && nh=nohup' \
+      "(\$nh just -f '$root_q/Justfile' -d '$root_q' _map-refresh \"\$top\" >/dev/null 2>&1 &)" \
       'exit 0')
     f="$hooks/post-commit"
     if ! { [ -f "$f" ] && [ "$(cat "$f")" = "$body" ]; }; then
@@ -7130,7 +7163,8 @@ _map-refresh repo mode="":
     while :; do
       rm -f "$out/.refresh.again"
       head=$(git rev-parse HEAD 2>/dev/null || echo none)
-      if nice -n 10 graphify extract . --code-only --no-cluster > "$out/refresh.log" 2>&1; then
+      nc=""; command -v nice >/dev/null 2>&1 && nc="nice -n 10"
+      if $nc graphify extract . --code-only --no-cluster > "$out/refresh.log" 2>&1; then
         printf '%s\n' "$head" > "$out/.head"
       else
         echo "graphify failed at $head" >> "$out/refresh.log"
@@ -7153,7 +7187,8 @@ _map-after repo from="" to="HEAD":
     from=${2:-$(git -C "$1" hash-object -t tree /dev/null)}
     changed=$(git -C "$1" diff --name-only "$from" "${3:-HEAD}" 2>/dev/null) || exit 0
     [ -n "$changed" ] && grep -qvE '(\.md$|^docs/|^graphify-out/)' <<<"$changed" || exit 0
-    (nohup just --justfile "{{justfile()}}" --working-directory "$1" _map-refresh "$1" >/dev/null 2>&1 &)
+    nh=""; command -v nohup >/dev/null 2>&1 && nh=nohup
+    ($nh just --justfile "{{justfile()}}" --working-directory "$1" _map-refresh "$1" >/dev/null 2>&1 &)
 
 # Refresh the code map the agents read
 [group('map')]
@@ -9294,7 +9329,8 @@ _build-wait:
     # an hour (spec 027). Every Rust build passes here, so nothing else has to
     # remember it; it never holds this build, and its words go to its log.
     if [ -n "$dir" ] && [ -d "$dir" ] && [ -z "${CI:-}" ]; then
-      ( nice -n 19 just _build-trim auto </dev/null >/dev/null 2>&1 & ) 2>/dev/null || true
+      nc=""; command -v nice >/dev/null 2>&1 && nc="nice -n 19"
+      ( $nc just _build-trim auto </dev/null >/dev/null 2>&1 & ) 2>/dev/null || true
     fi
     # 0: a build is running. 1: none is. 2: this machine cannot say.
     # This person's own programs, with their state: a build another user runs —
@@ -10665,7 +10701,7 @@ _skill-sum dir:
     set -euo pipefail
     # cksum of "relative-path bytes", paths sorted, so every machine hashes the
     # same tree the same way.
-    ( cd "$1" && find . -type f | sort | while IFS= read -r f; do
+    ( cd "$1" && find . -type f | LC_ALL=C sort | while IFS= read -r f; do
         printf '%s ' "${f#./}"
         cksum "$f"
       done ) | cksum | awk '{print $1}'
