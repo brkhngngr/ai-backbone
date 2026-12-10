@@ -221,3 +221,4 @@ project's name: the backbone is public and knows no project (spec 024). A
 - [ ] 2026-12-11, n-fbc651: core.just: a harmless line last
 - [ ] 2026-12-11, n-36f302: core.just: the next note
 - [ ] 2026-12-11, n-2e6039: core.just: the one after
+- [ ] 2026-12-11, n-6315b9: core.just: answer lost
