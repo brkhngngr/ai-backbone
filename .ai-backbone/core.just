@@ -3195,6 +3195,7 @@ delegate task="" fork-task="":
       "Never begin a command with a variable assignment; put multi-step logic in a recipe or a test file." \
       "Never run python3 -c or node -e; put multi-step logic in a recipe or a test file." \
       "These are refused, so use what follows instead: git commit --no-verify (fix what the hook reports, then commit); git checkout -- or git reset on a file (git show HEAD:<path> > <path>); rm -rf (leave scratch files in an ignored folder such as target/ and name them in the report); env VAR=... before a command (a recipe, a test file or the tool's own flag); cd <dir> && bash <script> (its just recipe, run from the repository root)." \
+      "A worker closes what it opens: a test or recipe that boots a simulator, emulator, browser or app shuts it on exit (a trap) unless it was already running, and a CPU-load helper (yes, stress) is stopped by its PID in the same command." \
       "Never vendor a crate or patch crates-io. If a download is refused, stop and say which crate." \
       "When you finish, the report is the last thing you print: at most 15 lines, and nothing after it, since the manager reads only the end.")
     if [ -n "${AI_BACKBONE_FORK_NAME:-}" ]; then
