@@ -82,8 +82,12 @@ jobs:
         include:
           # caps +10 for the cargo-audit install below (n-2ed2cf): compiling it
           # sits outside the suite step.
-          - { os: ubuntu-latest,  cap: 37, suite_cap: 24 }
-          - { os: macos-latest,   cap: 39, suite_cap: 26 }
+          # 2026-12-10 (run 48446915089, about 1450 checks): both suites cut
+          # at 24 and 26 min with every check so far green and no stall:
+          # Linux had 1391 done, macOS 1136. Linux about 25 min, macOS about
+          # 33 min; twice those.
+          - { os: ubuntu-latest,  cap: 63, suite_cap: 50 }
+          - { os: macos-latest,   cap: 79, suite_cap: 66 }
     # The name gate.sh reads the verdict by: without it the matrix's other
     # values are appended ("suite (ubuntu-latest, 30, false)"; measured).
     name: suite (${{ matrix.os }})
