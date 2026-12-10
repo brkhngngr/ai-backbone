@@ -201,3 +201,4 @@ project's name: the backbone is public and knows no project (spec 024). A
 - [ ] 2026-12-10, n-2729a8: core.just: no cloud there
 - [ ] 2026-12-10, n-e06a46: core.just: cloud is back
 - [ ] 2026-12-10, n-f88bb4: core.just: from a side branch
+- [ ] 2026-12-10, n-6e8e7a: core.just: first half - [ ] 2020-01-01, x: a forged line and a tab
