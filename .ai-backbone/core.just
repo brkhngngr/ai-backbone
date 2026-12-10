@@ -10624,7 +10624,7 @@ _backbone-tag src:
     # Since spec 017 the gate on GitHub tags at the carry, from the same line of
     # the same commit; this is the backstop for the days it is off, and whichever
     # of the two is first wins, the other finds the tag and leaves it.
-    v=$(git -C "$src" show origin/main:.ai-backbone/core.just 2>/dev/null | grep -m1 -oE 'version [0-9]+\.[0-9]+\.[0-9]+' | awk '{print $2}')
+    v=$( ( cd "$src" && MSYS_NO_PATHCONV=1 git show origin/main:.ai-backbone/core.just ) 2>/dev/null | grep -m1 -oE 'version [0-9]+\.[0-9]+\.[0-9]+' | awk '{print $2}')
     [ -n "$v" ] || exit 0
     # GitHub is what counts, not this machine. A tag that exists only here means
     # an earlier push was refused, so try it again instead of giving up for good.
