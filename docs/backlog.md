@@ -198,3 +198,4 @@ project's name: the backbone is public and knows no project (spec 024). A
 - [ ] 2026-12-10, n-6f5504: core.just: the one after
 - [ ] 2026-12-10, n-5ea4ba: core.just: answer lost
 - [ ] 2026-12-10, n-2028e8: core.just: from a linked worktree
+- [ ] 2026-12-10, n-2729a8: core.just: no cloud there
