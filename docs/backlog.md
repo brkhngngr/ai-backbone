@@ -154,3 +154,4 @@ project's name: the backbone is public and knows no project (spec 024). A
 - [ ] 2026-12-10, n-811652: core.just: told so
 - [ ] 2026-12-10, n-96d0f3: core.just: session-end copies brain/ and brain/05-files twice; bump actions/checkout@v7.1.0 and uv@0.12.19; the sandbox at /home/user/ai-backbone and CI at /home/runner/work; ref-add takes git@github.com:x/y.git
 - [ ] 2026-12-10, n-426aa8: core.just: while GitHub was away
+- [ ] 2026-12-10, n-509176: core.just: back again
