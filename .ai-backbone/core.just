@@ -5448,11 +5448,18 @@ save msg *paths:
         echo "Not saved: $code/ is not in the shell's .gitignore, so the shell would take the public code into its own history."
         echo "  Add the line $code/ to .gitignore, then save again."; exit 1
       fi
-      inrepo=(); rest=()
+      # On a disk that ignores letter case, Repo/ and repo/ are one folder, and a
+      # path typed in another case than the shell's own still belongs to it.
+      # The folding is for the comparison only: the path itself is kept as typed.
+      inrepo=(); rest=(); ci=$(just _fs-ci .)
+      fold() { if [ -n "$ci" ]; then printf '%s' "$1" | tr 'A-Z' 'a-z'; else printf '%s' "$1"; fi; }
+      lcode=$(fold "$code")
       for p in ${paths[@]+"${paths[@]}"}; do
         r="$p"
-        for t in "$PWD" "$(pwd -P)"; do case "$r" in "$t"/*) r="${r#"$t"/}"; break ;; esac; done
-        case "$r" in "$code") inrepo+=(".") ;; "$code"/*) inrepo+=("${r#"$code"/}") ;; *) rest+=("$p") ;; esac
+        for t in "$PWD" "$(pwd -P)"; do
+          case "$(fold "$r")" in "$(fold "$t")"/*) r="${r:$((${#t} + 1))}"; break ;; esac
+        done
+        case "$(fold "$r")" in "$lcode") inrepo+=(".") ;; "$lcode"/*) inrepo+=("${r:$((${#code} + 1))}") ;; *) rest+=("$p") ;; esac
       done
       if [ ${#paths[@]} -eq 0 ] || [ ${#inrepo[@]} -gt 0 ]; then
         before=$(git -C "$code" rev-parse -q --verify HEAD 2>/dev/null || true)
@@ -10670,6 +10677,19 @@ _skill-sum dir:
         cksum "$f"
       done ) | cksum | awk '{print $1}'
 
+# Whether the disk under a folder ignores letter case ("yes", or nothing). Asked
+# of the disk, not of the system's name: a macOS volume may be either, and so
+# may a Windows folder. It makes a file with a lower-case name there and looks
+# for it under the upper-case one. Spec 055 row F5.
+[positional-arguments]
+_fs-ci dir=".":
+    #!/usr/bin/env bash
+    d="${1:-.}"
+    f=$(mktemp "$d/.casep.XXXXXX" 2>/dev/null) || exit 0
+    b=$(basename "$f"); alt=$(printf '%s' "$b" | tr 'a-z' 'A-Z')
+    if [ "$alt" != "$b" ] && [ -e "$d/$alt" ]; then echo yes; fi
+    rm -f "$f"
+
 # "on" when the project's fleet config turns the desk skill on (DESK=on in
 # .ai-backbone/fleet.conf, spec 050 task 6), else "off". Read as text, never
 # sourced: the last DESK= line, its comment and quotes left out.
@@ -10709,6 +10729,33 @@ _sync-skill-copies mode="apply":
       done
     fi
     is_src() { case "$sources" in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
+    # A disk that ignores letter case holds .claude/skills/team and
+    # .claude/skills/Team as one folder. A skill folder renamed by case alone
+    # is then still its own source, and its copy is moved to the new case, not
+    # taken for one whose source is gone (which would delete it).
+    ci=$(just _fs-ci .claude 2>/dev/null || true)
+    [ -d .claude ] || ci=""
+    same_src() {
+      local n="$1" s lower; [ -n "$ci" ] || return 1
+      lower=$(printf '%s' "$n" | tr 'A-Z' 'a-z')
+      for s in $sources; do
+        [ "$s" != "$n" ] && [ "$(printf '%s' "$s" | tr 'A-Z' 'a-z')" = "$lower" ] && { echo "$s"; return 0; }
+      done
+      return 1
+    }
+    rename_copy() {
+      local old="$1" new="$2"
+      mv ".claude/skills/$old" ".claude/skills/$old.case-tmp" && mv ".claude/skills/$old.case-tmp" ".claude/skills/$new"
+      if [ -f "$own" ]; then
+        awk -v o="$old" -v n="$new" '$1==o {$1=n} {print}' "$own" > "$own.tmp" && mv "$own.tmp" "$own"
+      fi
+      # git on such a disk does not see a rename by case alone (core.ignorecase)
+      if [ -n "$(git ls-files -- ".claude/skills/$old" 2>/dev/null)" ]; then
+        git rm -r -q --cached -- ".claude/skills/$old" 2>/dev/null || true
+        git add -- ".claude/skills/$new" 2>/dev/null || true
+      fi
+      echo "  renamed .claude/skills/$old to .claude/skills/$new (the source folder changed case)"
+    }
     # The desk skill is the fleet's (spec 050 task 6) and off unless the project
     # turns it on: with DESK=on missing from its fleet.conf it is no source, so no
     # copy is made, and a copy made while it was on is removed like one whose
@@ -10777,6 +10824,17 @@ _sync-skill-copies mode="apply":
         echo "  copied .claude/skills/$n (an earlier version left it, adopted)"
       else echo "  kept .claude/skills/$n (not a recorded generated copy)"; fi
     }
+    if [ "$on" = 1 ] && [ -n "$ci" ] && [ -d .claude/skills ]; then
+      for d in .claude/skills/*/; do
+        [ -d "$d" ] || continue
+        n=$(basename "$d")
+        if is_src "$n"; then continue; fi
+        if m=$(same_src "$n"); then
+          if [ "$mode" = check ]; then echo ".claude/skills/$n is out of date. Run just sync-rules, then stage the result."; bad=1; continue; fi
+          rename_copy "$n" "$m"
+        fi
+      done
+    fi
     if [ "$on" = 1 ]; then
       mkdir -p .claude/skills
       for d in .agents/skills/*/; do
@@ -10790,6 +10848,7 @@ _sync-skill-copies mode="apply":
         [ -d "$d" ] || continue
         n=$(basename "$d")
         if [ "$on" = 1 ] && is_src "$n"; then continue; fi
+        if [ "$on" = 1 ] && [ "$mode" = check ] && same_src "$n" >/dev/null; then continue; fi
         prev=$(owned "$n")
         cur=$(sum "$d")
         if [ -n "$prev" ] && [ "$cur" = "$prev" ]; then

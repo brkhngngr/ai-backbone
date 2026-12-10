@@ -185,7 +185,7 @@ lane_wants() {
     all) return 0 ;;
     rest)
       case "$id" in
-        project|budget|save|clone|local|stable|session|radar|lint|plain|checks|build|flutter|ideas|notes|b27|b28|walk|fleet|fleetdisk|ports|panel|clash|profile|leaks|clean|inbox|recall) return 0 ;;
+        project|budget|save|clone|local|stable|session|radar|lint|plain|checks|build|flutter|ideas|notes|b27|b28|walk|fleet|fleetdisk|ports|panel|clash|profile|leaks|clean|inbox|recall|case) return 0 ;;
       esac
       return 1 ;;
     delegate) [ "$id" = delegate ] || [ "$id" = sccache ] || [ "$id" = sbxgit ] || [ "$id" = slots ]; return ;;
@@ -210,6 +210,7 @@ lane_wants() {
     clean|cleansuite) [ "$id" = clean ]; return ;;
     inbox) [ "$id" = inbox ]; return ;;
     recall) [ "$id" = recall ]; return ;;
+    case) [ "$id" = case ]; return ;;
     *) printf 'unknown suite lane: %s\n' "${AI_BACKBONE_SUITE_LANE}" >&2; exit 2 ;;
   esac
 }
@@ -8990,6 +8991,17 @@ check "a save of a path in repo/ commits there only" \
   "just save 'fix: the code alone' repo/src/app.txt && [ \"\$(git -C repo log -1 --format=%s)\" = 'fix: the code alone' ] && [ \"\$(git rev-parse HEAD)\" = '$was' ] && [ -n \"\$(git status --porcelain docs/specs)\" ]"
 check "and a path in the shell commits there only" \
   "just save 'docs: the spec alone' docs/specs/001-idea.md && [ \"\$(git log -1 --format=%s)\" = 'docs: the spec alone' ] && [ \"\$(git -C repo log -1 --format=%s)\" = 'fix: the code alone' ]"
+# Letter case in a path named to save (spec 055 row F5). Whether the disk tells
+# case apart is asked of the disk; on one that does not, REPO/ is repo/.
+ci47=$(just _fs-ci .)
+echo five >> repo/src/app.txt
+if [ -n "$ci47" ]; then
+  check "on a disk that ignores case, a path typed in another case still goes to repo/"     "just save 'fix: other case' REPO/src/app.txt && [ \"\$(git -C repo log -1 --format=%s)\" = 'fix: other case' ] && [ \"\$(git log -1 --format=%s)\" = 'docs: the spec alone' ]"
+  echo six >> repo/src/app.txt
+  check "and so does a full path whose folders are in another case"     "just save 'fix: other full' \"\$(printf '%s' \"\$PWD\" | tr a-z A-Z)/repo/src/app.txt\" && [ \"\$(git -C repo log -1 --format=%s)\" = 'fix: other full' ] && [ \"\$(git log -1 --format=%s)\" = 'docs: the spec alone' ]"
+else
+  check "on a disk that tells case apart, REPO/ is another folder than repo/"     "says 'is not in this project' just save 'chore: not this' REPO/src/app.txt && [ -z \"\$(git diff --cached --name-only)\" ]"
+fi
 touch repo/LINT-FAILS; echo four >> repo/src/app.txt; was=$(git -C repo rev-parse HEAD)
 check "a code save the lint refuses commits nothing in either" "! just save 'feat: lint says no' && [ \"\$(git -C repo rev-parse HEAD)\" = '$was' ]"
 rm -f repo/LINT-FAILS; git -C repo reset -q; just save "feat: four" >/dev/null 2>&1
@@ -9400,6 +9412,21 @@ out=$(inclash i template-check 2>&1)
 check "and template-check says no clash there either" "! grep -q \"recipe '\" <<<\"\$out\" && ! grep -q 'will refuse' <<<\"\$out\""
 cd "$root" || exit 1
 
+fi
+if lane_wants case; then
+section "letter case in a skill folder's name (spec 055 row F5)"
+# A skill folder renamed by letter case alone. On a disk that ignores case, its
+# copy is the same folder under the old name, and it was taken for a copy whose
+# source is gone and deleted. Whether the disk tells case apart is asked of the
+# disk; either way the copy ends up under the new name.
+cs="$tmp/case-skills"
+( cd "$root" && just new-project "$cs" ) >/dev/null 2>&1
+cd "$cs" || exit 1
+mkdir ci-probe-dir
+check "the case probe tells what the disk does" "[ \"\$(just _fs-ci .)\" = \"\$([ -d CI-PROBE-DIR ] && echo yes)\" ]"
+mv .agents/skills/data .agents/skills/data.tmp && mv .agents/skills/data.tmp .agents/skills/Data
+check "a skill folder renamed by case alone keeps its copy, under the new name" "just sync-rules >/dev/null 2>&1 && [ -f .claude/skills/Data/SKILL.md ] && [ -n \"\$(find .claude/skills -mindepth 1 -maxdepth 1 -name Data)\" ] && [ -z \"\$(find .claude/skills -mindepth 1 -maxdepth 1 -name data)\" ] && diff -rq .agents/skills/Data .claude/skills/Data && grep -q '^Data ' .claude/skills/.ai-backbone-owned && just _rules-check"
+cd "$root" || exit 1
 fi
 if lane_wants recall; then
 section "recall, and the map after a save or an accept (n-78b5f0)"
