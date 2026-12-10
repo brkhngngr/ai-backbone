@@ -297,6 +297,62 @@ def forge_api(state, endpoint):
         raise ForkError("the forge returned invalid JSON; the previous cache was left unchanged") from exc
 
 
+# Our share of the upstream CI queue above which a new pull request only adds to the jam.
+QUEUE_HOLD_OURS = 50
+QUEUE_HOLD_SHARE = 0.2
+# The most queued runs read to count ours: 100 a page, so the cost of a refresh stays bounded.
+QUEUE_PAGES = 7
+CHECK_FAILED = ("failure", "cancelled", "timed_out", "action_required")
+
+
+def forge_api_soft(state, endpoint):
+    """A forge answer where a refusal only leaves the answer out; the pull-request list stays strict."""
+    try:
+        return forge_api(state, endpoint)
+    except ForkError:
+        return None
+
+
+def pull_checks(state, upstream_slug, number, sha):
+    """Merge state and check-run counts of one pull request; None where the forge would not say."""
+    detail = forge_api_soft(state, f"repos/{upstream_slug}/pulls/{number}")
+    merge_state = detail.get("mergeable_state") if isinstance(detail, dict) else None
+    sha = sha or (((detail or {}).get("head") or {}).get("sha") if isinstance(detail, dict) else None)
+    queued = 0
+    failed = []
+    if sha:
+        runs = forge_api_soft(state, f"repos/{upstream_slug}/commits/{sha}/check-runs?per_page=100")
+        for run_ in (runs.get("check_runs") or []) if isinstance(runs, dict) else []:
+            status, conclusion = run_.get("status"), run_.get("conclusion")
+            if status in ("queued", "in_progress", "waiting", "pending"):
+                queued += 1
+            elif conclusion in CHECK_FAILED:
+                failed.append(run_.get("name") or "a check")
+    return {"merge_state": merge_state, "checks_waiting": queued, "checks_failed": failed}
+
+
+def queue_state(state, upstream_slug, owner):
+    """The upstream queue: runs waiting, and how many of them are ours; None where it cannot be read."""
+    first = forge_api_soft(state, f"repos/{upstream_slug}/actions/runs?status=queued&per_page=100&page=1")
+    if not isinstance(first, dict) or "total_count" not in first:
+        return None
+    total = int(first.get("total_count") or 0)
+    ours = 0
+    seen = 0
+    page, answer = 1, first
+    while True:
+        runs = answer.get("workflow_runs") or [] if isinstance(answer, dict) else []
+        seen += len(runs)
+        ours += sum(1 for item in runs if owner and ((item.get("actor") or {}).get("login") or "").lower() == owner.lower())
+        if len(runs) < 100 or seen >= total or page >= QUEUE_PAGES:
+            break
+        page += 1
+        answer = forge_api_soft(state, f"repos/{upstream_slug}/actions/runs?status=queued&per_page=100&page={page}")
+        if not isinstance(answer, dict):
+            break
+    return {"queued": total, "ours": ours, "ours_is_lower_bound": seen < total}
+
+
 def refresh_one(name):
     repo = repo_for(name)
     state = state_for(name)
@@ -322,13 +378,16 @@ def refresh_one(name):
         if owner and owner != fork_slug:
             continue
         number = pull.get("number")
-        open_prs.append({"number": number, "title": pull.get("title", "")})
+        entry = {"number": number, "title": pull.get("title", "")}
+        open_prs.append(entry)
         if number is None:
             continue
+        entry.update(pull_checks(state, upstream_slug, number, head.get("sha")))
         issue_comments = forge_api(state, f"repos/{upstream_slug}/issues/{number}/comments")
         review_comments = forge_api(state, f"repos/{upstream_slug}/pulls/{number}/comments")
         comments += len(issue_comments) if isinstance(issue_comments, list) else 0
         comments += len(review_comments) if isinstance(review_comments, list) else 0
+    queue = queue_state(state, upstream_slug, fork_owner(repo)) if any("merge_state" in p for p in open_prs) else None
     now = dt.datetime.now(dt.timezone.utc)
     cache = {
         "refreshed_at": now.isoformat(),
@@ -337,6 +396,7 @@ def refresh_one(name):
         "upstream_ahead": int(counts[1]),
         "open_prs": open_prs,
         "review_comments": comments,
+        "upstream_queue": queue,
     }
     write_json(state_dir(name) / "cache.json", cache)
     print(f"{name}: upstream {cache['upstream_ahead']} ahead; {len(open_prs)} open PR(s); {comments} review comment(s); cached now.")
@@ -389,10 +449,42 @@ def summary_one(name, now=None):
         comments = "?"
     state = state_for(name)
     rule_state = "rules acknowledged" if state.get("rules_ack") == rules_digest(repo) else "RULES CHANGED; acknowledge before delegate or push"
-    return (
+    line = (
         f"{name}: branch {branch}; unsaved {unsaved}; {lag}; open PRs {prs}; "
         f"review comments {comments}; {cache_age(cache, now)}; {rule_state}"
     )
+    return chr(10).join([line] + merge_problems(name, cache))
+
+
+def numbers(items, limit=8):
+    shown = ", ".join(f"#{n}" for n in items[:limit])
+    return shown + (f" and {len(items) - limit} more" if len(items) > limit else "")
+
+
+def merge_problems(name, cache):
+    """Plain lines for what keeps our pull requests from merging, read from the cache; nothing when clean."""
+    prs = [p for p in cache.get("open_prs", []) if p.get("merge_state") is not None or p.get("checks_failed")]
+    lines = []
+    conflict = [p["number"] for p in prs if p.get("merge_state") == "dirty"]
+    failed = [p for p in prs if p.get("checks_failed")]
+    waiting = [p["number"] for p in prs if p.get("checks_waiting") and not p.get("checks_failed")
+               and p.get("merge_state") != "dirty"]
+    blocked = [p["number"] for p in prs if p.get("merge_state") == "blocked"]
+    if waiting:
+        lines.append(f"{name}: {len(waiting)} of our PRs wait: checks wait for upstream runners ({numbers(waiting)})")
+    for p in failed:
+        lines.append(f"{name}: #{p['number']} failed check {', '.join(sorted(set(p['checks_failed'])))}")
+    if conflict:
+        lines.append(f"{name}: {numbers(conflict)} {'has' if len(conflict) == 1 else 'have'} a conflict with the base branch")
+    review = [n for n in blocked if n not in waiting and n not in [p["number"] for p in failed]]
+    if review:
+        lines.append(f"{name}: {len(review)} of our PRs blocked by upstream rules, not by checks ({numbers(review)})")
+    queue = cache.get("upstream_queue") or {}
+    ours, total = queue.get("ours", 0) or 0, queue.get("queued", 0) or 0
+    if total and (ours >= QUEUE_HOLD_OURS or ours >= QUEUE_HOLD_SHARE * total):
+        more = "at least " if queue.get("ours_is_lower_bound") else ""
+        lines.append(f"{name}: upstream CI queue {total} runs, {more}{ours} ours: hold new PRs until it drains")
+    return lines
 
 
 def summary():
