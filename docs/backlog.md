@@ -159,3 +159,4 @@ project's name: the backbone is public and knows no project (spec 024). A
 - [ ] 2026-12-10, n-7811b7: core.just: from a dirty clone
 - [ ] 2026-12-10, n-04e7d0: core.just: kept while dirty
 - [ ] 2026-12-10, n-013964: core.just: from a clone without hooks
+- [ ] 2026-12-10, n-5c1f86: core.just: hooks again
