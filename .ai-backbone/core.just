@@ -863,7 +863,7 @@ brain-init:
 # Move git-ignored secret files into brain/secrets/, leave a relative link (spec 036)
 [group('setup')]
 [no-exit-message]
-secrets-to-brain:
+secrets-to-brain: (_requires-wsl "secrets-to-brain")
     #!/usr/bin/env bash
     set -uo pipefail
     [ -d brain ] || { echo "No brain/ yet. Run: just brain-init"; exit 1; }
@@ -1023,7 +1023,7 @@ with-secret account *cmd:
 # Move token files into the operating system's keystore and leave no copy (spec 041)
 [group('setup')]
 [no-exit-message]
-secrets-to-keystore:
+secrets-to-keystore: (_requires-wsl "secrets-to-keystore")
     #!/usr/bin/env bash
     set -euo pipefail
     if [ ! -f .ai-backbone/keystore.sh ]; then
@@ -2021,7 +2021,7 @@ _delegate-fallback:
 [group('session')]
 [no-exit-message]
 [positional-arguments]
-delegate task="" fork-task="":
+delegate task="" fork-task="": (_requires-wsl "delegate")
     #!/usr/bin/env bash
     set -euo pipefail
     task="${1:-}"
@@ -4487,7 +4487,7 @@ delegate-status:
 [group('session')]
 [no-exit-message]
 [positional-arguments]
-delegate-accept branch="":
+delegate-accept branch="": (_requires-wsl "delegate-accept")
     #!/usr/bin/env bash
     set -euo pipefail
     # Spec 048: in a group or forks shell the argument may name the repository
@@ -4885,7 +4885,7 @@ delegate-accept branch="":
 [group('session')]
 [no-exit-message]
 [positional-arguments]
-delegate-drop branch="":
+delegate-drop branch="": (_requires-wsl "delegate-drop")
     #!/usr/bin/env bash
     set -euo pipefail
     git rev-parse --is-inside-work-tree >/dev/null 2>&1 || { echo "refuses: not a git repository"; exit 1; }
@@ -4956,7 +4956,7 @@ delegate-drop branch="":
 [group('session')]
 [no-exit-message]
 [positional-arguments]
-fleet *args:
+fleet *args: (_requires-wsl "fleet")
     #!/usr/bin/env bash
     set -uo pipefail
     export FLEET_CONF="${FLEET_CONF:-$PWD/.ai-backbone/fleet.conf}"
@@ -4975,7 +4975,7 @@ fleet *args:
 # The fleet's timers: dispatcher and monitor every minute, quota governor every 5 (launchd or systemd) · just fleet-install
 [group('session')]
 [no-exit-message]
-fleet-install:
+fleet-install: (_requires-wsl "fleet-install")
     #!/usr/bin/env bash
     set -uo pipefail
     export FLEET_CONF="${FLEET_CONF:-$PWD/.ai-backbone/fleet.conf}"
@@ -4986,7 +4986,7 @@ fleet-install:
 # Removes the fleet's timers, exactly what fleet-install wrote · just fleet-uninstall
 [group('session')]
 [no-exit-message]
-fleet-uninstall:
+fleet-uninstall: (_requires-wsl "fleet-uninstall")
     #!/usr/bin/env bash
     set -uo pipefail
     exec bash .ai-backbone/fleet.sh uninstall
@@ -4998,7 +4998,7 @@ fleet-uninstall:
 # Waits for the fleet's next event a managing session must see, prints it and exits · just fleet-watch
 [group('session')]
 [no-exit-message]
-fleet-watch:
+fleet-watch: (_requires-wsl "fleet-watch")
     #!/usr/bin/env bash
     set -uo pipefail
     export FLEET_CONF="${FLEET_CONF:-$PWD/.ai-backbone/fleet.conf}"
@@ -8270,7 +8270,7 @@ freshness-sweep-remove:
 # A project that turned the copy off stays off. The same projects `just projects` lists.
 # Copy every sibling project's vault. One line each: copied, off or failed, and the age before.
 [group('template')]
-vault-sweep:
+vault-sweep: (_requires-wsl "vault-sweep")
     #!/usr/bin/env bash
     set -euo pipefail
     bash .ai-backbone/vault-sweep.sh sweep
@@ -8281,7 +8281,7 @@ vault-sweep:
 # Other hooks in that file are left as they are. Safe to run again.
 # Run the vault sweep at most once every 3 hours, from Claude Code's hooks.
 [group('template')]
-vault-sweep-install:
+vault-sweep-install: (_requires-wsl "vault-sweep-install")
     #!/usr/bin/env bash
     set -euo pipefail
     if [ ! -f .ai-backbone/vault-sweep.sh ]; then
@@ -8320,7 +8320,7 @@ vault-sweep-install:
 
 # Take the vault sweep's two hooks out. Every other hook stays. The script copy stays.
 [group('template')]
-vault-sweep-remove:
+vault-sweep-remove: (_requires-wsl "vault-sweep-remove")
     #!/usr/bin/env bash
     set -euo pipefail
     settings="$HOME/.claude/settings.json"
@@ -9909,6 +9909,13 @@ _vault-copy mode="":
     set -uo pipefail
     mode="${1:-}"
     case "$mode" in quiet|hourly) ;; *) mode="" ;; esac
+    # Native Windows (spec 055): the copy needs rsync and Linux or macOS paths.
+    # Said once by the plain run (session-end); session-start and the hooks stay silent.
+    case "$(uname -s)" in
+      MINGW*|MSYS*|CYGWIN*)
+        [ -n "$mode" ] || echo "brain/ was not copied: the vault copy needs WSL2 on Windows (spec 055)."
+        exit 0 ;;
+    esac
     stamp=$(git rev-parse --git-path ai-backbone.vault-hourly 2>/dev/null || true)
     # The fresh stamp is the whole hourly check: a shell command pays for a
     # git read, not a copy. A refusal later in the hour is the same.
@@ -10030,6 +10037,16 @@ _doctor-msg key a="" b="" c="":
     #!/usr/bin/env bash
     lang=$(grep -E '^\| *chat_lang *\|' AGENTS.md 2>/dev/null | awk -F'|' '{print $3}' | tr -d ' `'); lang="${lang:-en}"
     a="${2:-}"; b="${3:-}"; c="${4:-}"
+    # Native Windows (spec 055): both moves below need WSL2, so say that and not the command.
+    case "$(uname -s)" in
+      MINGW*|MSYS*|CYGWIN*)
+        case "$1" in
+          key-where|secret-where)
+            if [ "$lang" = tr ]; then echo "bu taşıma Windows'ta WSL2 ister (spec 055): projeyi WSL2 içinde aç"
+            else echo "moving it needs WSL2 on Windows (spec 055): open the project inside WSL2"; fi
+            exit 0 ;;
+        esac ;;
+    esac
     if [ "$lang" = tr ]; then
       case "$a" in 0) age="bir günden yeni" ;; *) age="$a günlük" ;; esac
       case "$1" in
@@ -10643,6 +10660,20 @@ _backbone-tag src:
 [positional-arguments]
 _manifest file section:
     @awk -v s="[$2]" '/^\[/ {on=($0==s); next} on && !/^#/ && NF { n=split($0, a, / -> /); print a[1] "\t" (n>1 ? a[2] : a[1]) }' "$1"
+
+# Native Windows (Git Bash) runs the daily commands; these recipes need WSL2
+# (spec 055): a worker there would run with no sandbox, and the keystore, the
+# fleet's dispatcher and the vault copy are written for Linux and macOS. One
+# line and exit 2, before the recipe has changed a file.
+[no-exit-message]
+[positional-arguments]
+_requires-wsl what:
+    #!/usr/bin/env bash
+    case "$(uname -s)" in
+      MINGW*|MSYS*|CYGWIN*)
+        echo "just $1 needs WSL2 on Windows: open the project inside WSL2 (Debian or Ubuntu, in the Linux file system) and run it there. (spec 055)" >&2
+        exit 2 ;;
+    esac
 
 # Print the Python that runs upstream.py. It reads TOML with tomllib, which came
 # in Python 3.11, and a Mac's own python3 is 3.9. uv already keeps a newer one for

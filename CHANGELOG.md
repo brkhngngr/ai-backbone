@@ -19,6 +19,8 @@ made one commit again.
 
 **The repository is public, from 26.12.0.** `git clone https://github.com/yerlytech/ai-backbone.git` still works: GitHub sends the old address to the repository's new home. Report a security problem privately through the repository's Security tab (`SECURITY.md`).
 
+- On native Windows (Git Bash), `just delegate`, `delegate-accept`, `delegate-drop`, `fleet`, `fleet-install`, `fleet-uninstall`, `fleet-watch`, `secrets-to-keystore`, `secrets-to-brain` and `vault-sweep` (with `-install` and `-remove`) say in one line that they need WSL2 and exit 2, instead of running without a sandbox or failing halfway; the vault copy says it once at session end and stays silent at session start, and doctor's advice to move a secret names WSL2 instead of the recipe (spec 055, #21).
+
 ## 26.12.0 — 2026-12-09
 
 The first public version.
