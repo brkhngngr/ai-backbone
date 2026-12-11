@@ -376,6 +376,36 @@ check "the suite drops the git variables a hook hands it" "git_vars_cleared"
 # Only the recipe list is read: running projects.sh here would walk the real folders
 # next to the real backbone.
 check "nothing here updates a project from outside"   "! says 'projects-update' just -f '$root/Justfile' --summary"
+# Native Windows (spec 055): a recipe outside the daily set says it needs WSL2 and
+# exits 2 before it changes anything; elsewhere the guard lets the recipe run.
+wslbin="$tmp/wslbin"; mkdir -p "$wslbin" "$tmp/wslwork"
+printf '#!/bin/sh\necho MINGW64_NT-10.0.26300\n' > "$wslbin/uname"; chmod +x "$wslbin/uname"
+wsl_refused() {
+  local r out rc
+  for r in delegate delegate-accept delegate-drop fleet fleet-install fleet-uninstall fleet-watch secrets-to-keystore secrets-to-brain vault-sweep vault-sweep-install vault-sweep-remove; do
+    out=$(cd "$tmp/wslwork" && PATH="$wslbin:$PATH" just -f "$root/Justfile" -d "$tmp/wslwork" "$r" 2>&1); rc=$?
+    [ "$rc" -eq 2 ] && grep -q "just $r needs WSL2 on Windows" <<<"$out" || { echo "$r: rc=$rc $out"; return 1; }
+  done
+  [ -z "$(ls -A "$tmp/wslwork")" ]
+}
+check "on Windows a recipe outside the daily set says it needs WSL2, exits 2 and changes nothing" "wsl_refused"
+mkdir -p "$tmp/linbin"; printf '#!/bin/sh
+echo Linux
+' > "$tmp/linbin/uname"; chmod +x "$tmp/linbin/uname"
+# The vault copy and doctor's keystore advice do not stop the caller: session-start and
+# the hooks stay silent, session-end says it once, doctor names WSL2 and not the recipe.
+wsl_soft() {
+  local o
+  mkdir -p "$tmp/wslwork/brain"
+  o=$(cd "$tmp/wslwork" && PATH="$wslbin:$PATH" just -f "$root/Justfile" -d "$tmp/wslwork" _vault-copy quiet 2>&1) && [ -z "$o" ] || return 1
+  o=$(cd "$tmp/wslwork" && PATH="$wslbin:$PATH" just -f "$root/Justfile" -d "$tmp/wslwork" _vault-copy hourly 2>&1) && [ -z "$o" ] || return 1
+  o=$(cd "$tmp/wslwork" && PATH="$wslbin:$PATH" just -f "$root/Justfile" -d "$tmp/wslwork" _vault-copy 2>&1) && grep -q 'needs WSL2 on Windows' <<<"$o" && [ "$(grep -c . <<<"$o")" -eq 1 ] || return 1
+  o=$(cd "$tmp/wslwork" && PATH="$wslbin:$PATH" just -f "$root/Justfile" -d "$tmp/wslwork" _doctor-msg secret-where 2>&1) && grep -q 'needs WSL2' <<<"$o" && ! grep -q 'secrets-to-keystore' <<<"$o" || return 1
+  o=$(cd "$tmp/wslwork" && PATH="$wslbin:$PATH" just -f "$root/Justfile" -d "$tmp/wslwork" _doctor-msg key-where 2>&1) && grep -q 'needs WSL2' <<<"$o" && ! grep -q 'secrets-to-brain' <<<"$o" || return 1
+  rmdir "$tmp/wslwork/brain"
+}
+check "on Windows the vault copy and doctor's moves say WSL2 once and never stop the caller" "wsl_soft"
+check "elsewhere the WSL2 guard lets the recipe run" "PATH='$tmp/linbin':\$PATH just -f '$root/Justfile' _requires-wsl delegate"
 
 # One way to find Python, in `just _py` and in fleet.sh (issue #18): uv, python3, python, py -3,
 # each run once to see it is 3.11 or later. The stand-ins below are shell scripts that answer
