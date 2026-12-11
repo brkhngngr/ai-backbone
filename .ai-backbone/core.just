@@ -4750,6 +4750,7 @@ delegate-accept branch="": (_requires-wsl "delegate-accept")
             exit 1
           fi
           sign_rb=$(git -C "$sign_dir" rev-parse --git-path rebase-merge)
+          # [A-Za-z]:* also takes a name like a:b; git never answers that for these queries.
           case "$sign_rb" in /*|[A-Za-z]:*) ;; *) sign_rb="$sign_dir/$sign_rb" ;; esac
           sign_ra=$(git -C "$sign_dir" rev-parse --git-path rebase-apply)
           case "$sign_ra" in /*|[A-Za-z]:*) ;; *) sign_ra="$sign_dir/$sign_ra" ;; esac
