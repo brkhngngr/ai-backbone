@@ -66,6 +66,11 @@ if [ -z "${PREK_HOME:-}" ] && [ -d "$HOME/.cache/prek" ] && ! python3 -c 'import
   done
 fi
 export AI_BACKBONE="$root"
+# The suite never changes the checkout it runs from (a narrow lane once deleted a
+# skill there). What the tree looked like at the start is kept, so a developer's
+# own unsaved work is not blamed; the last section compares.
+root_state() { { git -C "$root" status --porcelain --untracked-files=all; git -C "$root" diff HEAD; } 2>&1 | cksum; }
+root_state_before=$(root_state)
 export AI_BACKBONE_OFFLINE=1   # never reach GitHub or a registry from a test
 # Recipes get UTF-8 from core.just; the suite also starts python itself.
 export PYTHONUTF8=1
@@ -189,6 +194,8 @@ lane_wants() {
       esac
       return 1 ;;
     delegate) [ "$id" = delegate ] || [ "$id" = sccache ] || [ "$id" = sbxgit ] || [ "$id" = slots ]; return ;;
+    # budget works in the project the project section builds, so the two go together.
+    budget) [ "$id" = budget ] || [ "$id" = project ]; return ;;
     slots) [ "$id" = slots ]; return ;;
     sccache) [ "$id" = sccache ]; return ;;
     sbxgit) [ "$id" = sbxgit ]; return ;;
@@ -292,7 +299,7 @@ if lane_wants suite; then
 section "the suite itself"
 # The guard for the line above: a pipe into grep anywhere here is the race back.
 check "an unset lane runs every section, and the named lanes share the work" \
-  "( unset AI_BACKBONE_SUITE_LANE; lane_wants suite && lane_wants delegate && lane_wants budget ) && ( export AI_BACKBONE_SUITE_LANE=rest; lane_wants lint && lane_wants project && lane_wants plain && lane_wants checks && ! lane_wants keystore && ! lane_wants advisory ) && ( export AI_BACKBONE_SUITE_LANE=delegate; lane_wants delegate && ! lane_wants budget && ! lane_wants keystore ) && { ( export AI_BACKBONE_SUITE_LANE=nope; lane_wants suite ); [ \$? -eq 2 ]; }"
+  "( unset AI_BACKBONE_SUITE_LANE; lane_wants suite && lane_wants delegate && lane_wants budget ) && ( export AI_BACKBONE_SUITE_LANE=rest; lane_wants lint && lane_wants project && lane_wants plain && lane_wants checks && ! lane_wants keystore && ! lane_wants advisory ) && ( export AI_BACKBONE_SUITE_LANE=delegate; lane_wants delegate && ! lane_wants budget && ! lane_wants keystore ) && ( export AI_BACKBONE_SUITE_LANE=budget; lane_wants project && lane_wants budget && ! lane_wants save ) && { ( export AI_BACKBONE_SUITE_LANE=nope; lane_wants suite ); [ \$? -eq 2 ]; }"
 check "no check pipes a command into grep"            "! grep -E '^[^#]*\\| *grep' '$root/.ai-backbone/self-test.sh'"
 # Spec 056: the rules and skills speak at normal volume, and a skill's
 # description, which rides in every request, stays at most 500 characters and
@@ -693,6 +700,9 @@ rm -f docs/specs/0[0-9][0-9]-x.md brain/01-journal/2026-01-01.md
 fi
 if lane_wants budget; then
 section "the budget"
+# This section works in the project the project section made. Alone it would work
+# in the checkout under test and delete its skills, so it stops instead.
+if [ -n "${p:-}" ] && [ -d "$p" ]; then cd "$p" || exit 1; else printf 'the budget section needs the project section: run it with lane budget or all\n' >&2; exit 1; fi
 bt="$tmp/budget"; mkdir -p "$bt/projects/p1/s1/subagents" "$bt/home"
 py=$(just _py); nowz=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
 # The win lane skips this section, so the gate section installs it too.
@@ -9476,6 +9486,8 @@ check "a repository with no map is left alone" "rm_just _map-after '$rcm' && sle
 cd "$root" || exit 1
 
 fi
+section "the suite leaves its own checkout as it found it"
+check "no lane changed a file in the tree the suite runs from" "[ \"\$(root_state)\" = \"\$root_state_before\" ] || { git -C '$root' status --short; false; }"
 sec_times="$sec_times$((SECONDS-sec_start)) $sec_name"$'\n'
 echo
 echo "== time by section, slowest first (${SECONDS}s in all) =="
