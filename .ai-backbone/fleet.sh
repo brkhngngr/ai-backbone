@@ -1382,8 +1382,8 @@ init() {
 
 # ── the quota governor (spec 050): every few minutes, one usage reading a pool ──
 # A pool's provider is a command whose JSON the forecast reads (PROVIDER_<pool>): "codexbar <id>"
-# runs `codexbar usage --provider <id> --json`; "none", or nothing, means no quota rule and
-# never a hold. The forecast writes quota/<pool>.state; the dispatcher reads its cap. A
+# runs `codexbar usage --provider <id> --json`; "claude" reads Claude Code's own meter
+# (claude_usage below); "none", or nothing, means no quota rule and never a hold. The forecast writes quota/<pool>.state; the dispatcher reads its cap. A
 # running job is never stopped: a hold and the last-resort QUOTA-STOP only keep new starts back.
 has_provider() { local p; p=$(pool_var PROVIDER "$1"); case "${p%% *}" in ''|none) return 1 ;; esac; return 0; }
 provider_read() {  # pool, out file: the usage JSON in the file, else 1 and the reason printed
@@ -1392,14 +1392,56 @@ provider_read() {  # pool, out file: the usage JSON in the file, else 1 and the 
   case "$kind" in
     codexbar) command -v codexbar > /dev/null 2>&1 || { echo "codexbar is not installed"; return 1; }
       codexbar usage --provider "$arg" --json > "$2" 2> /dev/null < /dev/null & ;;
-    *) echo "unknown provider '$kind' (codexbar or none)"; return 1 ;;
+    claude) command -v claude > /dev/null 2>&1 || { echo "claude is not installed"; return 1; }
+      claude_usage > "$2" 2> "$2.err" < /dev/null & ;;
+    *) echo "unknown provider '$kind' (codexbar, claude or none)"; return 1 ;;
   esac
   pid=$!
   while kill -0 "$pid" 2> /dev/null && [ $i -lt $((QUOTA_TIMEOUT_SEC * 5)) ]; do sleep 0.2; i=$((i + 1)); done
   if kill -0 "$pid" 2> /dev/null; then kill "$pid" 2> /dev/null; echo "$kind gave no answer in $QUOTA_TIMEOUT_SEC s"; return 1; fi
   wait "$pid"; rc=$?
-  [ $rc -eq 0 ] || { echo "$kind failed (exit $rc)"; return 1; }
+  [ $rc -eq 0 ] || { echo "$kind failed (exit $rc)$([ -s "$2.err" ] && printf ': %s' "$(tail -n 1 "$2.err")")"; return 1; }
   [ -s "$2" ] || { echo "$kind printed nothing"; return 1; }
+}
+# The provider "claude": Claude Code's own usage meter, in CodexBar's shape, on every system
+# Claude Code runs on (no CodexBar on Windows). `claude -p /usage` makes Claude Code fetch the
+# meter into its config (cachedUsageUtilization in ~/.claude.json, or $CLAUDE_CONFIG_DIR's)
+# without a model call; a plain `claude -p` does not refresh it. It runs in the temporary
+# folder, so no project's session hooks start. A meter older than 20 minutes is no reading.
+claude_usage() {
+  # Git Bash on Windows turns a lone /usage into a path, and the call becomes
+  # a paid prompt that refreshes nothing; MSYS_NO_PATHCONV keeps it a command.
+  (cd "${TMPDIR:-/tmp}" 2> /dev/null || cd /; MSYS_NO_PATHCONV=1 claude -p /usage > /dev/null 2>&1 < /dev/null) || true
+  python3 - "${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json" "${FLEET_NOW:-}" <<'PY'
+import json
+import sys
+import time
+
+path, now = sys.argv[1], float(sys.argv[2] or time.time())
+try:
+    with open(path, encoding="utf-8") as f:
+        meter = json.load(f).get("cachedUsageUtilization") or {}
+except (OSError, ValueError) as exc:
+    sys.exit(f"cannot read Claude Code's config ({exc.__class__.__name__})")
+use = meter.get("utilization") or {}
+if not use:
+    sys.exit("Claude Code keeps no usage meter here (not signed in, or a plan without limits)")
+age = now - (meter.get("fetchedAtMs") or 0) / 1000
+if age > 20 * 60:
+    sys.exit(f"Claude Code's usage meter is {int(age // 60)} min old")
+
+
+def window(key, minutes):
+    w = use.get(key) or {}
+    used = w.get("utilization_precise", w.get("utilization"))
+    if used is None:
+        return None
+    return {"usedPercent": used, "windowMinutes": minutes, "resetsAt": w.get("resets_at")}
+
+
+print(json.dumps([{"provider": "claude", "usage": {
+    "primary": window("five_hour", 300), "secondary": window("seven_day", 10080)}}]))
+PY
 }
 gov_conf_args() {  # pool: the config's thresholds as key=value words
   local w
