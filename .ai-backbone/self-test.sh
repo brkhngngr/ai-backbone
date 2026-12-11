@@ -883,6 +883,22 @@ rm -rf .claude/skills/audit-renamed && just sync-rules >/dev/null
 rm -rf .agents/skills/audit
 check "sync-rules removes a generated copy whose source is gone" "says 'removed .claude/skills/audit' just sync-rules && [ ! -d .claude/skills/audit ]"
 mkdir -p .agents/skills/audit && cp -R "$root/.agents/skills/audit/." .agents/skills/audit/ && just sync-rules >/dev/null
+# A copy moved to a new case on a disk that ignores case (spec 055 row F5): when git cannot take
+# the move into the index, the save says so. This disk may tell case apart, so a wrapper answers
+# the probe "yes"; a lock on the index makes git refuse.
+mkdir -p "$tmp/ciwrap"
+printf '#!/bin/sh
+[ "$1" = _fs-ci ] && { echo yes; exit 0; }
+exec %s "$@"
+' "$(command -v just)" > "$tmp/ciwrap/just"; chmod +x "$tmp/ciwrap/just"
+git add -f .claude/skills/audit >/dev/null 2>&1
+mv .agents/skills/audit .agents/skills/Audit
+: > "$(git rev-parse --git-dir)/index.lock"
+check "a skill copy that git cannot move to its new case says the index keeps the old one" "says 'git could not move .claude/skills/audit to .claude/skills/Audit in the index' env PATH=\"$tmp/ciwrap:\$PATH\" just sync-rules && [ -d .claude/skills/Audit ]"
+rm -f "$(git rev-parse --git-dir)/index.lock"
+mv .agents/skills/Audit .agents/skills/audit
+rm -rf .claude/skills/Audit .claude/skills/audit && git rm -r -q --cached .claude/skills/audit .claude/skills/Audit >/dev/null 2>&1
+just sync-rules >/dev/null
 mkdir -p .claude/skills/mine && printf 'project skill\n' > .claude/skills/mine/SKILL.md
 cp .claude/settings.json "$tmp/settings-before-sync"
 check "an unrecorded skill copy and settings.json survive sync" "says 'kept .claude/skills/mine' just sync-rules && grep -q 'project skill' .claude/skills/mine/SKILL.md && cmp -s .claude/settings.json '$tmp/settings-before-sync'"

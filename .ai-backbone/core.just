@@ -5457,6 +5457,8 @@ save msg *paths:
       for p in ${paths[@]+"${paths[@]}"}; do
         r="$p"
         for t in "$PWD" "$(pwd -P)"; do
+          # fold must never change a length (ASCII tr only, no Unicode-aware fold): the
+          # slice below counts the characters of t as typed, not of its folded form.
           case "$(fold "$r")" in "$(fold "$t")"/*) r="${r:$((${#t} + 1))}"; break ;; esac
         done
         case "$(fold "$r")" in "$lcode") inrepo+=(".") ;; "$lcode"/*) inrepo+=("${r:$((${#code} + 1))}") ;; *) rest+=("$p") ;; esac
@@ -10680,15 +10682,17 @@ _skill-sum dir:
 # Whether the disk under a folder ignores letter case ("yes", or nothing). Asked
 # of the disk, not of the system's name: a macOS volume may be either, and so
 # may a Windows folder. It makes a file with a lower-case name there and looks
-# for it under the upper-case one. Spec 055 row F5.
+# for it under the upper-case one. Spec 055 row F5. dir is relative to the
+# project root (just runs a recipe in the justfile's folder, not where it was
+# called from), so a caller passes "." or ".claude", never a path of its own.
 [positional-arguments]
 _fs-ci dir=".":
     #!/usr/bin/env bash
     d="${1:-.}"
     f=$(mktemp "$d/.casep.XXXXXX" 2>/dev/null) || exit 0
+    trap 'rm -f "$f"' EXIT
     b=$(basename "$f"); alt=$(printf '%s' "$b" | tr 'a-z' 'A-Z')
     if [ "$alt" != "$b" ] && [ -e "$d/$alt" ]; then echo yes; fi
-    rm -f "$f"
 
 # "on" when the project's fleet config turns the desk skill on (DESK=on in
 # .ai-backbone/fleet.conf, spec 050 task 6), else "off". Read as text, never
@@ -10751,8 +10755,9 @@ _sync-skill-copies mode="apply":
       fi
       # git on such a disk does not see a rename by case alone (core.ignorecase)
       if [ -n "$(git ls-files -- ".claude/skills/$old" 2>/dev/null)" ]; then
-        git rm -r -q --cached -- ".claude/skills/$old" 2>/dev/null || true
-        git add -- ".claude/skills/$new" 2>/dev/null || true
+        if ! { git rm -r -q --cached -- ".claude/skills/$old" 2>/dev/null && git add -- ".claude/skills/$new" 2>/dev/null; }; then
+          echo "  warning: git could not move .claude/skills/$old to .claude/skills/$new in the index; git status still shows the old case"
+        fi
       fi
       echo "  renamed .claude/skills/$old to .claude/skills/$new (the source folder changed case)"
     }
