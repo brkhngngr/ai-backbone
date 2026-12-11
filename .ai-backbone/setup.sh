@@ -49,6 +49,20 @@ if [ "$os" = Darwin ]; then
   need just || { echo "-> just"; brew install just; }
   need uv   || { echo "-> uv";   brew install uv; }
   need gh   || { echo "-> gh";   brew install gh; }
+elif case "$os" in MINGW*|MSYS*) true ;; *) false ;; esac; then
+  # Git Bash on Windows (spec 055): winget is the installer, and astral's
+  # install.sh does not run here. A program winget adds is on the PATH of a new
+  # window only, so a first run that installs anything ends by saying so.
+  if ! need winget; then
+    echo "-> winget is missing (it comes with Windows 11 and the App Installer). Install git, uv, just and gh by hand, then run this script again."
+  else
+    wg() { winget install --id "$1" -e --accept-source-agreements --accept-package-agreements; }
+    need git  || { echo "-> git"; wg Git.Git; }
+    need uv   || { echo "-> uv";   wg astral-sh.uv; }
+    need just || { echo "-> just"; wg Casey.Just; }
+    need gh   || { echo "-> gh";   wg GitHub.cli; }
+    need uv   || echo "-> Close this Git Bash and open a new one, then run this script again: winget's programs are on the PATH of a new window."
+  fi
 else
   need git  || echo "-> git is missing. Debian/Ubuntu: sudo apt install git"
   need uv   || { echo "-> uv";   curl -LsSf https://astral.sh/uv/install.sh | sh; }
