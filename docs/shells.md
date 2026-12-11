@@ -91,6 +91,13 @@ real remote is asked (`gh`; a folder on this machine counts as private). A publi
 remote behind a private registration is refused, and one that cannot be confirmed
 as private gets the full check. No `visibility` written means public.
 
+The group shell's own repository holds the backbone files by design, so it is
+read like a private repository only when it is known to be private: write
+`visibility = "private"` at the top of `.ai-backbone/project.toml` (above any
+`[repos.*]` table) and `just publish shell` checks the remote the same way, or
+leave it out and the forge's answer decides. A shell marked `public`, on a
+public remote, or whose remote cannot be confirmed gets the full check.
+
 To turn a private group repository public, in this order:
 
 1. Write `visibility = "public"` in its table in `.ai-backbone/project.toml`, and

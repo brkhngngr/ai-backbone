@@ -5798,6 +5798,12 @@ publish name="":
       echo "Not sent: $(git symbolic-ref -q --short HEAD) is a delegate branch. Accept it first (just delegate-accept), then publish the branch it lands on."
       exit 1 ;;
     esac
+    # The group shell's own push meets the scan too: secrets and private names
+    # (profile_check.py leaves the public kinds out only when the shell's remote is
+    # known private: visibility = "private" in project.toml, or the forge's answer).
+    if [ -n "$shell_self" ] && git remote get-url origin >/dev/null 2>&1; then
+      just _publish-scan . range || exit 1
+    fi
     git push -q -u origin HEAD --follow-tags
     just _msg published
     # "The checks start now" is a promise, and where the checks are switched off
