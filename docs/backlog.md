@@ -151,3 +151,4 @@ project's name: the backbone is public and knows no project (spec 024). A
 - [ ] 2026-12-09, n-24c27c: just save in a root repo said nothing new to save while an untracked file under src/ was present; likely same as n-0e8f1b
 - [ ] 2026-12-09, n-791415: just save in a group root repo said nothing new to save while a tracked, modified file was present; same as n-0e8f1b but on a tracked edit, not only untracked
 - [ ] 2026-12-10, n-cb38a1: .ai-backbone/fleet-test.sh and .ai-backbone/self-test.sh: three checks failed once on a CI runner and passed on a rerun of the same commit (10.12): fleet dispatch shows under Running, the opencode service stopped by its PID, the listeners inside a folder; each should wait on its own condition, not on a fixed time
+- [ ] 2026-12-11, n-5b3465: just save said nothing new to save while one tracked file under src/ was modified (11.12); a plain git commit worked; same as n-0e8f1b
