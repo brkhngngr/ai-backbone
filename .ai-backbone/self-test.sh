@@ -5916,7 +5916,27 @@ d_run ok off "" delegate "add a line"
 check "with WORKER=off, delegate says so and makes no branch" "[ \$d_rc -ne 0 ] && grep -q 'delegation is off (WORKER=off)' <<<\"\$d_out\" && [ -z \"\$(git -C \"\$dproj\" branch --list 'delegate/*')\" ]"
 d_run ok glm "" delegate "add a line"
 check "an unknown worker is refused with the list this recipe knows" "[ \$d_rc -ne 0 ] && d_one && grep -qx \"refuses: unknown worker 'glm' (known: claude, grok, opencode, kimi, agy)\" <<<\"\$d_out\""
-d_plain="$(dirname "$(command -v just)"):$(dirname "$(command -v git)"):/usr/bin:/bin"
+# A PATH that holds just and git and nothing that sits beside them. Their own
+# folders are not put on it: on a machine where ~/.local/bin holds just and the
+# real claude, that folder on the PATH let the real claude shadow the fake one
+# each check below plants. A folder of two links keeps the rest out.
+d_plain_for() {
+  local j=$1 g=$2 bin
+  bin=$(mktemp -d "$tmp/plainbin.XXXXXX")
+  ln -s "$j" "$bin/just"
+  ln -s "$g" "$bin/git"
+  printf '%s:/usr/bin:/bin' "$bin"
+}
+d_plain=$(d_plain_for "$(command -v just)" "$(command -v git)")
+beside="$tmp/beside-just"
+mkdir -p "$beside"
+ln -s "$(command -v just)" "$beside/just"
+printf '#!/bin/sh
+exit 0
+' > "$beside/claude"
+chmod +x "$beside/claude"
+beside_plain=$(d_plain_for "$beside/just" "$(command -v git)")
+check "a tool that sits next to just is not on the plain PATH the delegate checks use" "[ \"\$(PATH='$beside_plain' command -v claude)\" != '$beside/claude' ] && PATH='$beside_plain' command -v just >/dev/null && PATH='$beside_plain' command -v git >/dev/null"
 d_out=$(env -u WORKER -u WORKER_BIN HOME="$dhome" PATH="$d_plain" \
   WORKER=grok just -f "$root/Justfile" -d "$dproj" delegate "add a line" 2>&1) && d_rc=0 || d_rc=$?
 check "a worker that is not installed is refused in one line" "[ \$d_rc -ne 0 ] && d_one && grep -qx 'refuses: grok is not installed' <<<\"\$d_out\""
