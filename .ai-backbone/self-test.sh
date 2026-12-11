@@ -1513,6 +1513,39 @@ rm -f "$hub/bb/.git/hooks/pre-push" "$hub/pushed-once"
 git -C "$hub/bb" worktree add -q "$hub/bb-wt" -b wt origin/main >/dev/null 2>&1
 check "a backbone that is a linked worktree (.git a file) sends the same way, and nothing is written into it" "says '^  sent +1 note' env -u AI_BACKBONE_OFFLINE AI_BACKBONE='$hub/bb-wt' just backbone-note 'core.just: from a linked worktree' && says 'from a linked worktree' onhub && [ -z \"\$(git -C '$hub/bb-wt' status --short)\" ]"
 git -C "$hub/bb" worktree remove --force "$hub/bb-wt" >/dev/null 2>&1; git -C "$hub/bb" branch -q -D wt >/dev/null 2>&1
+# Git for Windows answers `rev-parse --git-dir` and `--git-path` with an absolute
+# `C:/...` from a linked worktree (measured, issue #19). A test for "starts with /"
+# then put $src in front of it: the lock and the notes box were paths that do not
+# exist, and `_backbone-level` and `_notes-send` left quietly. Where git answers
+# with a / path (here), a stand-in git writes the answer the Windows way and a
+# folder called `C:` under the working folder points at /, so the same path opens.
+gs="$tmp/gs"; gs_wt="$hub/bb-gs"; mkdir -p "$gs/bin" "$gs/cwd"
+git -C "$hub/bb" worktree add -q "$gs_wt" -b gs origin/main >/dev/null 2>&1
+gs_path=$PATH; gs_git=$(command -v git)
+case "$(git -C "$gs_wt" rev-parse --git-dir 2>/dev/null)" in
+  [A-Za-z]:*) ;;
+  *) cat > "$gs/bin/git" <<'SH'
+#!/bin/sh
+case " $*" in
+  *" rev-parse "*)
+    case " $*" in
+      *" --git-dir"*|*" --git-path "*|*" --git-common-dir"*|*" --absolute-git-dir"*)
+        out=$("$GS_REAL_GIT" "$@") || exit $?
+        printf '%s\n' "$out" | sed 's|^/|C:/|'
+        exit 0 ;;
+    esac ;;
+esac
+exec "$GS_REAL_GIT" "$@"
+SH
+     chmod +x "$gs/bin/git"; ln -s / "$gs/cwd/C:"; gs_path="$gs/bin:$PATH" ;;
+esac
+gs_run() { ( cd "$gs/cwd" && env -u AI_BACKBONE_OFFLINE GS_REAL_GIT="$gs_git" PATH="$gs_path" JUST_JUSTFILE="$root/Justfile" JUST_WORKING_DIRECTORY="$gs/cwd" "$@" ); }
+gs_box=$(git -C "$gs_wt" rev-parse --path-format=absolute --git-path ai-backbone-notes-outbox); printf -- '- [ ] 2026-01-01, a: kept in a linked worktree\n' > "$gs_box"
+check "a linked worktree whose git answers with a drive-letter path still finds its notes box, and says why nothing is sent" "says 'not sent: offline mode is on. 1 note' gs_run env AI_BACKBONE_OFFLINE=1 just _notes-send '$gs_wt'"
+rm -f "$gs_box"; : > "$gs_wt/unsaved.txt"
+check "and it takes the one-at-a-time lock there, says unsaved work, and puts the lock back" "says 'there is unsaved work' gs_run just _backbone-level '$gs_wt' Backbone && [ ! -e '$(git -C "$gs_wt" rev-parse --path-format=absolute --git-dir)/backbone-level.lock' ]"
+check "and a note written from it takes that lock too, and waits in its box" "says 'not sent: offline mode is on' gs_run env AI_BACKBONE_OFFLINE=1 AI_BACKBONE='$gs_wt' just backbone-note 'core.just: written where git says C:/' && grep -q 'written where git says C:/' '$gs_box'"
+rm -f "$gs_box"; git -C "$hub/bb" worktree remove --force "$gs_wt" >/dev/null 2>&1; git -C "$hub/bb" branch -q -D gs >/dev/null 2>&1
 ( cd "$hub" && git init -q --bare -b main hub9.git && git -C agent push -q "$hub/hub9.git" origin/main:refs/heads/main ) >/dev/null 2>&1
 git -C "$hub/bb" remote set-url origin "$hub/hub9.git"
 check "a GitHub with no cloud branch keeps the note and says until when" "says 'no cloud branch' online just backbone-note 'core.just: no cloud there' && says 'until it has one' online just _backbone-refresh '$hub/bb' && grep -q 'no cloud there' '$box'"
