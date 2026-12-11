@@ -230,8 +230,6 @@ lane_wants() {
     fleetdisk) [ "$id" = fleetdisk ]; return ;;
     ports) [ "$id" = ports ]; return ;;
     panel) [ "$id" = panel ]; return ;;
-    # The budget section and the subagent hook, with the project section they build on (issue 20).
-    budget) [ "$id" = budget ] || [ "$id" = project ]; return ;;
     clash) [ "$id" = clash ]; return ;;
     profile) [ "$id" = profile ]; return ;;
     leaks) [ "$id" = leaks ]; return ;;
