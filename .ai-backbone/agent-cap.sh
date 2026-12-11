@@ -16,7 +16,11 @@ in=$(cat 2>/dev/null || true)
 field() { printf '%s' "$in" | sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p" | head -1; }
 sid=$(field session_id)
 case "$sid" in ""|.|..|*[!A-Za-z0-9._-]*) exit 0 ;; esac    # no usable id: neither count nor block
-tmp="${TMPDIR:-/tmp}"; dir="${tmp%/}/ai-backbone-agents/$sid"
+# The folder budget.py writes the day's number to: TMPDIR, then what Python takes after it
+# (TEMP, TMP), then /tmp. On Windows (Git Bash) TEMP is a drive path; cygpath makes it ours.
+tmp="${TMPDIR:-${TEMP:-${TMP:-/tmp}}}"
+case "$tmp" in [A-Za-z]:*) command -v cygpath >/dev/null 2>&1 && tmp=$(cygpath -u "$tmp") ;; esac
+dir="${tmp%/}/ai-backbone-agents/$sid"
 mkdir -p "$dir" 2>/dev/null || exit 0
 # The cap is resolved before the lock. git config is the slow call, and holding
 # the lock across it made the waiters give up (ubuntu-latest, 2026-11-11).

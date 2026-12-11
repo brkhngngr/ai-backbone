@@ -2249,7 +2249,15 @@ def package_dirs():
 
 
 def npm_argv(args, env):
-    return ["npm", *args]
+    """npm's own path, found through PATH and PATHEXT. On Windows CreateProcess
+    adds `.exe` and nothing else, so a bare "npm" never starts npm.cmd; the
+    full path does, and a .cmd or .bat is run through cmd, which a path with
+    spaces survives (one quoted word). Not found: the bare name, so the call
+    fails as it did and the caller says npm is missing."""
+    found = shutil.which("npm", path=env.get("PATH"))
+    if found and found.lower().endswith((".cmd", ".bat")):
+        return [os.environ.get("COMSPEC") or "cmd", "/c", found, *args]
+    return [found or "npm", *args]
 
 
 def npm_call(folder, args, seconds):

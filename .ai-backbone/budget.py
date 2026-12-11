@@ -53,6 +53,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -335,7 +336,7 @@ def today_cap(n):
     environment, before the machine setting; it is never above that setting,
     because it is derived from it. Rewritten at every session start."""
     try:
-        folder = Path(os.environ.get("TMPDIR") or "/tmp") / "ai-backbone-agents"
+        folder = Path(os.environ.get("TMPDIR") or tempfile.gettempdir()) / "ai-backbone-agents"
         folder.mkdir(parents=True, exist_ok=True)
         tmp = folder / "today-cap.tmp"
         tmp.write_bytes(f"{int(n)}\n".encode("utf-8"))

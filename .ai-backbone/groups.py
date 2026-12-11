@@ -227,7 +227,7 @@ def configure_opencode(root, name, path):
     permission["external_directory"] = {"*": "deny", **{pattern: "allow" for pattern in limits["read_allow"]}}
     permission["edit"] = {"*": "deny", **{pattern: "deny" for pattern in limits["write_deny"]}, limits["repo_write"]: "allow"}
     permission["write"] = dict(permission["edit"])
-    path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 def ensure(root):
@@ -238,12 +238,12 @@ def ensure(root):
         rules = root / "docs" / "rules" / f"{name}.md"
         rules.parent.mkdir(parents=True, exist_ok=True)
         if not rules.exists():
-            rules.write_text("# Project rules\n\nNone written yet. Follow the repository's own AGENTS.md and the brief.\n", encoding="utf-8")
+            rules.write_text("# Project rules\n\nNone written yet. Follow the repository's own AGENTS.md and the brief.\n", encoding="utf-8", newline="\n")
     (root / "lanes").mkdir(exist_ok=True)
     ignore = root / ".gitignore"
     old = ignore.read_text(encoding="utf-8") if ignore.exists() else ""
     lines = old.splitlines()
-    with ignore.open("a", encoding="utf-8") as handle:
+    with ignore.open("a", encoding="utf-8", newline="\n") as handle:
         if old and not old.endswith("\n"):
             handle.write("\n")
         for entry in ("repos/", "lanes/"):
@@ -507,7 +507,7 @@ def ensure_project_routes(root):
             f"    @\"$(just _py)\" .ai-backbone/groups.py run \"${{1:-${{AI_BACKBONE_GROUP_NAME:-}}}}\" {recipe}\n"
         )
     if additions:
-        with path.open("a", encoding="utf-8") as handle:
+        with path.open("a", encoding="utf-8", newline="\n") as handle:
             handle.write("".join(additions))
 
 
@@ -1043,7 +1043,7 @@ def plain_project_justfile(repo):
             continue
         kept.append(line)
     text = "\n".join(kept).strip()
-    path.write_text(text + "\n" if text else "", encoding="utf-8")
+    path.write_text(text + "\n" if text else "", encoding="utf-8", newline="\n")
 
 
 def rewrite_core_helpers(root, repo):
@@ -1077,7 +1077,7 @@ def rewrite_core_helpers(root, repo):
                 lines.append(pattern.sub(command + r" \1", line))
         rewritten = "".join(lines)
         if rewritten != text:
-            path.write_text(rewritten, encoding="utf-8")
+            path.write_text(rewritten, encoding="utf-8", newline="\n")
             changed.append(relative)
     return changed
 
@@ -1216,7 +1216,7 @@ def rewrite_file(path, replacements):
     for old, new in replacements:
         changed = changed.replace(old, new)
     if changed != text:
-        path.write_text(changed, encoding="utf-8")
+        path.write_text(changed, encoding="utf-8", newline="\n")
 
 
 def copy_shell_files(plan, source_project):
@@ -1249,7 +1249,7 @@ def copy_shell_files(plan, source_project):
         destination.parent.mkdir(parents=True, exist_ok=True)
         old = destination.read_text(encoding="utf-8") if destination.exists() else ""
         addition = source.read_text(encoding="utf-8")
-        with destination.open("a", encoding="utf-8") as handle:
+        with destination.open("a", encoding="utf-8", newline="\n") as handle:
             if old and not old.endswith("\n"):
                 handle.write("\n")
             handle.write("\n" + addition)
@@ -1306,7 +1306,7 @@ def inventory_path(plan):
 def write_inventory(plan, inventory):
     path = inventory_path(plan)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(inventory, indent=2) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(inventory, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 def verify_sources(inventory):
@@ -1401,7 +1401,7 @@ def refresh_vault(plan):
 
 def update_group_config(plan):
     path = plan["root"] / ".ai-backbone" / "project.toml"
-    with path.open("a", encoding="utf-8") as handle:
+    with path.open("a", encoding="utf-8", newline="\n") as handle:
         handle.write(
             f"\n[repos.{plan['name']}]\n"
             'kind = "own"\n'
