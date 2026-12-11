@@ -28,6 +28,10 @@ With `WORKER` set to `grok`, `claude`, `opencode`, `kimi` or `agy`, this session
    limits that stop it: `DELEGATE_TIMEOUT`'s minutes, and the idle stop when
    `DELEGATE_IDLE` is on. It forbids sub-agents and parallel tasks, since
    other jobs share the machine and the week. The log stays outside the repo.
+   A worker closes what it opens: a test or recipe that boots a simulator,
+   emulator, browser or app shuts it on exit (a `trap`) unless it was already
+   running, and a CPU-load helper (`yes`, `stress`) is stopped by its PID in
+   the same command.
    In a linked worktree (a fleet lane), the main checkout's code map
    (`graphify-out/`) is copied in first and kept out of commits; the preamble
    sends the worker to `graphify query` when a map is there and tells it not

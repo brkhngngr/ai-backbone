@@ -6263,6 +6263,8 @@ check "claude gets grok's rules, file tools and just self-test" \
   "[ \"\$(cat \"\$dprompt.allowed\")\" = \"\$grok_allow Read Edit Write\" ] && [ \"\$(cat \"\$dprompt.disallowed\")\" = \"\$grok_deny\" ] && grep -Fq 'Bash(just:*)' \"\$dprompt.allowed\""
 check "the preamble claude receives says never begin a command with a variable assignment" \
   "grep -Fq 'Never begin a command with a variable assignment; put multi-step logic in a recipe or a test file.' \"\$dprompt\""
+check "the preamble claude receives says a worker closes what it opens" \
+  "grep -Fq 'A worker closes what it opens: a test or recipe that boots a simulator, emulator, browser or app shuts it on exit (a trap) unless it was already running, and a CPU-load helper (yes, stress) is stopped by its PID in the same command.' \"\$dprompt\""
 d_new running
 env -u WORKER HOME="$dhome" PATH="$dbin:$PATH" FAKE_WORKER_PROMPT="$dprompt" FAKE_WORKER_MODE=slow FAKE_WORKER_GO="$dgo" \
   WORKER=grok just -f "$root/Justfile" -d "$dproj" delegate "wait here" > "$tmp/delegate-bg.out" 2>&1 &
@@ -7339,6 +7341,8 @@ else
 fi
 check "the preamble opencode receives says never begin a command with a variable assignment" \
   "grep -Fq 'Never begin a command with a variable assignment; put multi-step logic in a recipe or a test file.' \"\$dprompt\""
+check "the preamble opencode receives says a worker closes what it opens" \
+  "grep -Fq 'A worker closes what it opens: a test or recipe that boots a simulator, emulator, browser or app shuts it on exit (a trap) unless it was already running, and a CPU-load helper (yes, stress) is stopped by its PID in the same command.' \"\$dprompt\""
 check "the config the fake receives denies the grok list and the shell wrappers, turns autoupdate off, and blocks web fetch and outside paths" \
   "oc_config_ok && [ \"\$(cat \"\$dprompt.projectdisable\")\" = 1 ]"
 check "the default ladder is the two opencode-go models and does not name kimi-k3 (n-061941)" \
@@ -7616,6 +7620,8 @@ check "kimi runs headless with the preamble, passes DELEGATE_MODEL as -m, and ig
   "[ \$d_rc -eq 0 ] && [ -f \"\$dproj/worker-did.txt\" ] && [ \"\$(cat \"\$dprompt.fmt\")\" = stream-json ] && [ \"\$(cat \"\$dprompt.model\")\" = k2 ] && [ \"\$(cat \"\$dprompt.trust\")\" = 1 ] && [ \"\$(cat \"\$dprompt.guard\")\" = true ] && [ \"\$(cat \"\$dprompt.home\")\" = unset ] && [ \"\$(cat \"\$dprompt.configpath\")\" = \"\$dhome/.kimi-code/config.toml\" ] && grep -q 'Read AGENTS.md' \"\$dprompt\" && grep -q \"You are on branch \$dbr; stay on it.\" \"\$dprompt\" && grep -q 'just save' \"\$dprompt\" && grep -q 'just publish' \"\$dprompt\" && grep -q 'at most 15 lines' \"\$dprompt\" && [ \"\$(tail -n 1 \"\$dprompt\")\" = 'add a line' ] && [ -z \"\$rung\" ] && ! grep -q should-not-pass \"\$dprompt.argv\""
 check "the preamble kimi receives says never begin a command with a variable assignment" \
   "grep -Fq 'Never begin a command with a variable assignment; put multi-step logic in a recipe or a test file.' \"\$dprompt\""
+check "the preamble kimi receives says a worker closes what it opens" \
+  "grep -Fq 'A worker closes what it opens: a test or recipe that boots a simulator, emulator, browser or app shuts it on exit (a trap) unless it was already running, and a CPU-load helper (yes, stress) is stopped by its PID in the same command.' \"\$dprompt\""
 check "the kimi rules deny a publish and a push, keep the user's rule first-match behind them, and drop the stale block" \
   "kimi_rules_ok"
 check "the kimi report is the last 15 lines of assistant text, and the stream-json log stays outside the repo" \
