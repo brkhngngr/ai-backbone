@@ -3498,13 +3498,18 @@ delegate task="" fork-task="":
     # (ps lstart), so a PID reused since is not the one noted. It is matched
     # on its argv: opencode, or an interpreter running a file named opencode,
     # then serve, then --service; this user's processes only. review.py's
-    # OpencodeServices is the same rule.
+    # OpencodeServices is the same rule. AI_BACKBONE_OPENCODE_SCOPE, when set,
+    # narrows it to the opencode that lives under that folder: the self-test
+    # sets it to its own temp folder, so that two suites on one machine never
+    # see, and never stop, each other's stand-in services. Unset, nothing is
+    # narrowed.
     opencode_services() {
       local p s
-      for p in $(ps -U "$(id -u)" -ww -o pid=,args= 2>/dev/null | awk '{
+      for p in $(ps -U "$(id -u)" -ww -o pid=,args= 2>/dev/null | awk -v scope="${AI_BACKBONE_OPENCODE_SCOPE:-}" '{
         i = 2; n = split($2, a, "/"); b = a[n]
         if (b ~ /^(sh|bash|zsh|dash|node|bun|perl|python[0-9.]*)$/) { i = 3; n = split($3, a, "/"); b = a[n] }
         if (b != "opencode" || $(i + 1) != "serve") next
+        if (scope != "" && index($i, scope "/") != 1) next
         for (j = i + 2; j <= NF; j++) if ($j == "--service") { print $1; next }
       }'); do
         s=$(ps -o lstart= -p "$p" 2>/dev/null | tr -s ' ' '_') || continue
