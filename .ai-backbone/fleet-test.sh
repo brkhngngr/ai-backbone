@@ -704,6 +704,10 @@ fl_fc usage="$fl/u-cur.json" hist="$fl/h1" running=2
 check "the forecast measures the burn per running job and minute in both windows from the samples" \
   "fl_fv short_rate 0.2 && fl_fv short_src measured && fl_fv long_rate 0.0166667 && fl_fv long_src measured && fl_fv short_min 120 && fl_fv long_min 1440"
 check "it subtracts what the running jobs will still burn and keeps the reserve: 3 new fit the short window" "fl_fv short_new 3"
+# A machine with only `python` (a Windows install): python3 is the Store's stub, which exits 49 (issue #18).
+mkdir -p "$fl/pybin"; printf '#!/bin/sh\nexit 49\n' > "$fl/pybin/python3"; printf '#!/bin/sh\nexec "%s" "$@"\n' "$py" > "$fl/pybin/python"; chmod +x "$fl/pybin/python3" "$fl/pybin/python"
+PATH="$fl/pybin:$PATH" fl_fc usage="$fl/u-cur.json" hist="$fl/h1" running=2
+check "the forecast runs on python when python3 is a stub, and says the same" "fl_fv short_new 3 && fl_fv state OK"
 check "the long window's even pace allows 3 at once, 2 running: 1 may start, the cap is 3" \
   "fl_fv long_sustain 3 && fl_fv long_new 1 && fl_fv allow 1 && fl_fv cap 3 && fl_fv state OK"
 check "and the sample read now joins the history the next reading measures from" "[ \"\$(wc -l < '$fl/h1' | tr -d ' ')\" = 3 ] && tail -1 '$fl/h1' | grep -q '\"s\": 34'"

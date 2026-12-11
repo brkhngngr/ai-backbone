@@ -10665,10 +10665,29 @@ _manifest file section:
 # in Python 3.11, and a Mac's own python3 is 3.9. uv already keeps a newer one for
 # prek and graphify, and finds it without downloading anything. A cache directory
 # that refuses its lock is not a missing interpreter: the same find is asked once
-# more with no cache. python3 is the fallback after that, and upstream.py says
-# plainly when that one is too old.
+# more with no cache. After that python3, python and py -3 are asked, each answer
+# run once to see its version (a Windows install has python and py, and python3 may
+# be the Microsoft Store's stub, which exits 49). A drive-letter answer, uv's and
+# py's on Windows, goes through cygpath -u where Git Bash has it, so the line is a
+# path this shell can run. With no 3.11 anywhere the first Python 3 that runs
+# answers, and with none the word python3. fleet.sh asks this recipe too (issue #18).
 _py:
-    @uv python find '>=3.11' --no-project --no-python-downloads 2>/dev/null || UV_NO_CACHE=1 uv python find '>=3.11' --no-project --no-python-downloads 2>/dev/null || command -v python3 || echo python3
+    @for min in 11 0; do \
+      for src in uv python3 python py; do \
+        case "$src" in \
+          uv) { [ "$min" = 11 ] && command -v uv >/dev/null 2>&1; } || continue; \
+              c=$(uv python find '>=3.11' --no-project --no-python-downloads 2>/dev/null || UV_NO_CACHE=1 uv python find '>=3.11' --no-project --no-python-downloads 2>/dev/null || true) ;; \
+          py) command -v py >/dev/null 2>&1 || continue; \
+              c=$(py -3 -c 'import sys; print(sys.executable)' 2>/dev/null || true) ;; \
+          *) c=$(command -v "$src" 2>/dev/null || true) ;; \
+        esac; \
+        c=$(printf '%s' "$c" | tr -d '\r'); \
+        [ -n "$c" ] || continue; \
+        case "$c" in [A-Za-z]:*) if command -v cygpath >/dev/null 2>&1; then c=$(cygpath -u "$c"); fi ;; esac; \
+        if "$c" -c "import sys; sys.exit(0 if sys.version_info >= (3, $min) else 1)" >/dev/null 2>&1; then echo "$c"; exit 0; fi; \
+      done; \
+    done; \
+    echo python3
 
 # The tools row of AGENTS.md section 0 (default: all)
 _tools:

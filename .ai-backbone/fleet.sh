@@ -1506,9 +1506,21 @@ govern_pool() {
   esac
   return 0
 }
+# The Python the forecast runs: what `just _py` of the backbone's core.just answers (issue #18),
+# 3.11 or later when there is one, else any Python 3 that runs. A copy with no core.just beside it
+# asks python3 alone, as it always did. Nothing printed, exit 1, when the answer does not run.
+fleet_py() {
+  local core py
+  core=$(backbone_just) && py=$(just --justfile "$core" _py 2> /dev/null) || py=$(command -v python3 2> /dev/null) || return 1
+  "$py" -c 'import sys' > /dev/null 2>&1 || return 1
+  printf '%s
+' "$py"
+}
 # The forecast: key=value words in, key=value lines out. Python 3.9 or later (a Mac's own).
 gov_forecast() {
-  python3 - "$@" <<'PY'
+  local py
+  py=$(fleet_py) || { echo "python is missing"; return 1; }
+  "$py" - "$@" <<'PY'
 import datetime as dt
 import json
 import math
@@ -2184,7 +2196,7 @@ EOF
   done
 }
 panel() {
-  local data py=${PANEL_PY:-python3} rc
+  local data py=${PANEL_PY:-$(fleet_py || echo python3)} rc
   data=$(mktemp "${TMPDIR:-/tmp}/fleet-panel.XXXXXX") || exit 1
   if [ -n "${FLEET_CONF:-}" ] && [ -f "$FLEET_CONF" ]; then ( load_conf; panel_data ) > "$data" 2> /dev/null; fi
   "$py" - "$data" "$@" <<'PY'

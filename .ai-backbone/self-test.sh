@@ -206,7 +206,7 @@ lane_wants() {
     all) return 0 ;;
     rest)
       case "$id" in
-        project|budget|save|clone|local|stable|session|radar|lint|plain|checks|build|flutter|ideas|notes|b27|b28|walk|fleet|fleetdisk|ports|panel|clash|profile|leaks|clean|inbox|recall) return 0 ;;
+        suite|project|budget|save|clone|local|stable|session|radar|lint|plain|checks|build|flutter|ideas|notes|b27|b28|walk|fleet|fleetdisk|ports|panel|clash|profile|leaks|clean|inbox|recall) return 0 ;;
       esac
       return 1 ;;
     delegate) [ "$id" = delegate ] || [ "$id" = sccache ] || [ "$id" = sbxgit ] || [ "$id" = slots ]; return ;;
@@ -217,6 +217,7 @@ lane_wants() {
     sbxgit) [ "$id" = sbxgit ]; return ;;
     # One section alone, for the agent building it (spec 047).
     shell) [ "$id" = shell ]; return ;;
+    suite) [ "$id" = suite ]; return ;;
     notes) [ "$id" = notes ]; return ;;
     local) [ "$id" = local ]; return ;;
     walk) [ "$id" = walk ]; return ;;
@@ -375,6 +376,51 @@ check "the suite drops the git variables a hook hands it" "git_vars_cleared"
 # Only the recipe list is read: running projects.sh here would walk the real folders
 # next to the real backbone.
 check "nothing here updates a project from outside"   "! says 'projects-update' just -f '$root/Justfile' --summary"
+
+# One way to find Python, in `just _py` and in fleet.sh (issue #18): uv, python3, python, py -3,
+# each run once to see it is 3.11 or later. The stand-ins below are shell scripts that answer
+# the version probe from a number, so the order, the skipping and the fallbacks are measured
+# on every machine, a Windows install with only `python` and `py` and the Store's stub included.
+pf="$tmp/pyfind"; mkdir -p "$pf"
+pf_fake() {  # dir name minor: an interpreter of 3.<minor>; minor 0 is the Store's stub, which exits 49
+  mkdir -p "$1"
+  if [ "$3" = 0 ]; then printf '#!/bin/sh\nexit 49\n' > "$1/$2"
+  else
+    { printf '#!/bin/sh\nminor=%s\nreal=%s/pyreal\n' "$3" "$1"; cat <<'FAKE'
+case "$*" in *sys.executable*) echo "$real"; exit 0 ;; esac
+[ "$1" = -3 ] && shift
+n=$(printf '%s' "$2" | sed -n 's/.*(3, \([0-9]*\)).*/\1/p')
+[ "$n" -le "$minor" ]
+FAKE
+    } > "$1/$2"
+  fi
+  chmod +x "$1/$2"
+}
+pf_uv() { printf '#!/bin/sh\n[ "$1 $2" = "python find" ] && echo "%s"\n' "$2" > "$1/uv"; chmod +x "$1/uv"; }
+# PATH is the stand-in folder and a folder of links to the only tools the resolver and the stand-ins
+# call, so a real uv, python3, python or py on this machine (a CI runner has them) cannot answer.
+pf_tools="$pf/tools"; mkdir -p "$pf_tools"
+for t in just sh tr sed; do ln -sf "$(command -v "$t")" "$pf_tools/$t"; done
+pf_run() { env PATH="$1:$pf_tools" "$pf_tools/just" -f "$root/Justfile" -d "$root" _py; }
+# pf_is dir expected: the resolver answers the expected path with only that dir to look in; else show both
+pf_is() { got=$(pf_run "$1"); [ "$got" = "$2" ] && return 0; printf 'expected: %s\n     got: %s\n' "$2" "$got"; return 1; }
+pf_fake "$pf/a" python3 12
+pf_fake "$pf/b" python3 9;   pf_fake "$pf/b" python 12
+pf_fake "$pf/c" python3 9;   pf_fake "$pf/c" python 10;  pf_fake "$pf/c" py 12; pf_fake "$pf/c" pyreal 12
+pf_fake "$pf/d" python3 9;   pf_fake "$pf/d" python 10
+pf_fake "$pf/e" python3 0;   pf_fake "$pf/e" python 0;   pf_fake "$pf/e" py 0
+pf_fake "$pf/f" python3 0;   pf_fake "$pf/f" python 11
+pf_fake "$pf/g" python3 9;   pf_fake "$pf/g" uvpy 12;    pf_uv "$pf/g" "$pf/g/uvpy"
+pf_fake "$pf/h" python3 9;   pf_fake "$pf/h" python 12;  pf_uv "$pf/h" "$pf/h/python3"
+check "the resolver answers python3 when it is 3.11 or later" "pf_is '$pf/a' '$pf/a/python3'"
+check "a python3 older than 3.11 is skipped, python is next" "pf_is '$pf/b' '$pf/b/python'"
+check "with python3 and python too old, py -3 is asked and its own path answers" "pf_is '$pf/c' '$pf/c/pyreal'"
+check "the Store's stub (a python3 exiting 49) is passed over for a real python" "pf_is '$pf/f' '$pf/f/python'"
+check "uv comes first, and its answer is run to see its version" "pf_is '$pf/g' '$pf/g/uvpy'"
+check "a uv answer older than 3.11 is passed over like any other" "pf_is '$pf/h' '$pf/h/python'"
+check "with nothing 3.11 or later, the first Python 3 that runs answers" "pf_is '$pf/d' '$pf/d/python3'"
+check "with only stubs it answers the word python3, as before" "pf_is '$pf/e' 'python3'"
+check "fleet.sh asks just _py of the core.just it sits beside"        "grep -qF 'just --justfile \"\$core\" _py' '$root/.ai-backbone/fleet.sh'"
 
 fi
 if lane_wants setup; then
