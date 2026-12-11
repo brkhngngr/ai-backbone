@@ -728,6 +728,18 @@ fl_usage "$fl/u-stop.json" 96 '"2030-01-01T00:20:00Z"' 30 '"2030-01-02T00:00:00Z
 fl_fc usage="$fl/u-stop.json" hist="$fl/h-stop" running=1
 check "past the last-resort line it is QUOTA-STOP, and still nothing running is stopped" "fl_fv state STOP && fl_fv allow 0 && grep -q 'nothing running is stopped' '$fl/fc.out'"
 
+# A provider that does not answer is stopped at QUOTA_TIMEOUT_SEC by one background sleep, not by a
+# sleep started five times a second (on Windows that took 5 s for a 1 s limit, 3.27.10).
+fqs="$tmp/fqslow"; mkdir -p "$fl/slowbin" "$fqs/jobs/alpha" "$fqs/jobs/beta" "$fqs/run"
+printf '#!/bin/sh\nexec sleep 30\n' > "$fl/slowbin/codexbar"
+printf '#!/bin/sh\necho "$*" >> "%s"\nexec "%s" "$@"\n' "$fl/sleep-calls.log" "$(command -v sleep)" > "$fl/slowbin/sleep"
+chmod +x "$fl/slowbin/codexbar" "$fl/slowbin/sleep"
+{ cat "$fl/quota.conf"; printf 'QUOTA_TIMEOUT_SEC=1\nLOG_DIR="%s/logs"\n' "$fqs"; } > "$fl/quota-slow.conf"
+fl_t_start=$SECONDS
+env FLEET_HOME="$fqs" FLEET_CONF="$fl/quota-slow.conf" FLEET_DELEGATE="$fl/delegate" FL="$fl" PATH="$fl/slowbin:$fl/devbin:$PATH" bash "$fleet_sh" govern > /dev/null 2>&1
+fl_t_took=$((SECONDS - fl_t_start))
+check "a provider that gives no answer ends the reading at its limit, and the pool reads UNREAD with the reason"   "[ $fl_t_took -le 10 ] && grep -qx 'state=UNREAD' '$fqs/quota/alpha.state' && grep -q '^reason=codexbar gave no answer in 1 s' '$fqs/quota/alpha.state'"
+check "the wait is one background sleep, not a sleep every fifth of a second, and no helper file is left"   "! grep -qx '0.2' '$fl/sleep-calls.log' && [ -z \"\$(ls '$fqs/quota' | tr ' ' '\n' | grep -E '\.(sleep|done|timeout)$')\" ]"
 # A usage that leaves no room: no new job starts and a QUOTA-HOLD line is written, while a
 # running job's lane is left alone. A pool with provider none is never held.
 mkdir -p "$fq/run" "$fq/jobs/alpha" "$fq/jobs/beta"
@@ -742,6 +754,9 @@ check "a usage that leaves no room writes QUOTA-HOLD where the fleet's events go
 check "no new job starts: the pool has a free slot, the governor allows none, the job waits in its queue" \
   "[ \"\$(flq _slots alpha)\" = 1 ] && [ \"\$(flq _room alpha)\" = 0 ] && [ -f '$fq/jobs/alpha/001-held.job' ] && ! grep -q 'DISPATCH alpha' '$fl/qlogs/fleet.log'"
 check "the running job's lane is left alone" "kill -0 $fl_busy && [ -f '$fq/run/alpha--busy' ]"
+# Git Bash's ps knows no -o (spec 055): there a lane is alive when kill -0 says so, and the record stays.
+mkdir -p "$fl/psfail"; printf '#!/bin/sh\nexit 1\n' > "$fl/psfail/ps"; chmod +x "$fl/psfail/ps"
+check "on Git Bash a lane counts by kill -0 alone, so a ps that answers nothing does not empty the pool"   "[ \"\$(env FLEET_OS=MINGW64_NT-10.0 FLEET_HOME='$fq' FLEET_CONF='$fl/quota.conf' FLEET_DELEGATE='$fl/delegate' FL='$fl' PATH='$fl/psfail:$fl/devbin:$PATH' bash '$fleet_sh' _slots alpha)\" = 1 ] && [ -f '$fq/run/alpha--busy' ]"
 check "the provider was asked for that pool alone, as codexbar usage --provider <id> --json" "[ \"\$(cat '$fl/codexbar.log')\" = 'usage --provider alpha-id --json' ]"
 check "just fleet shows each pool's usage, forecast and allowance, or no provider" \
   "says '^  alpha +HOLD, may start 0 now .*short 90% used.*1 running.*holding from QUOTA_HOLD_SHORT' flq status && grep -qE '^  beta +no provider' '$tmp/says.out'"
@@ -980,6 +995,7 @@ check "fleet-uninstall disables the three timers and removes the six files insta
   "grep -qx -- '--user disable --now ai-backbone-fleet-dispatch.timer' '$fl/systemctl.log' && grep -qx -- '--user disable --now ai-backbone-fleet-govern.timer' '$fl/systemctl.log' && grep -qx -- '--user disable --now ai-backbone-fleet-monitor.timer' '$fl/systemctl.log' && [ \"\$(fl_files '$fl_lh')\" = ./.config/systemd/user/other.service ] && [ \"\$(grep -c '^removed' '$fl/uninst-linux.out')\" = 6 ]"
 check "and uninstalling again says nothing is installed" "says 'nothing to remove' fli '$fl_lh' Linux uninstall"
 check "a system with neither scheduler is refused with a line saying why" "! fli '$fl_lh' Plan9 install > /dev/null 2>&1 && says 'Plan9 has no scheduler the fleet knows' fli '$fl_lh' Plan9 install"
+check "Git Bash on Windows is told it needs WSL2, with exit 2 and nothing written" "! fli '$fl_lh' MINGW64_NT-10.0 install > /dev/null 2>&1 && says 'fleet-install: needs WSL2 on Windows' fli '$fl_lh' MINGW64_NT-10.0 install && [ \"\$(fli '$fl_lh' MINGW64_NT-10.0 install >/dev/null 2>&1; echo \$?)\" = 2 ]"
 
 # A timer runs the installed copy; after a backbone update its pass installs the project's.
 mkdir -p "$fl/upd/bin"; printf '# an older copy\n' | cat "$fleet_sh" - > "$fl/upd/bin/fleet.sh"
