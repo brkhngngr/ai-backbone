@@ -183,6 +183,76 @@ check "session-start shows one cached line per fork, with age and upstream lag" 
   "grep -q '^Forks (cached; no network):' <<<\"\$out\" && grep -q '^example: branch main; unsaved 1; upstream ahead 1, local ahead 1; open PRs 1; review comments 3; cache just now' <<<\"\$out\" && grep -q '^sample: branch main; unsaved 0;.*cache .*d old; stale' <<<\"\$out\""
 check "the forks session summary makes no network call and does not rewrite the cache" \
   "[ ! -e '$tmp/f47-session-network' ] && [ \"\$(cksum brain/forks/example/cache.json | awk '{print \$1}')\" = '$example_cache_was' ]"
+# What keeps our pull requests from merging (spec 057): a fake forge with a queued
+# check, a failed check, a conflict and a jammed upstream queue; one line per kind.
+cat > "$tmp/f56-forge.py" <<'PY'
+import json
+import sys
+endpoint = next(arg for arg in sys.argv[1:] if arg.startswith("repos/"))
+ours = {"repo": {}}
+if "/pulls?" in endpoint:
+    answer = [
+        {"number": 11, "title": "waits", "head": dict(ours, sha="s11")},
+        {"number": 12, "title": "waits too", "head": dict(ours, sha="s12")},
+        {"number": 13, "title": "fails", "head": dict(ours, sha="s13")},
+        {"number": 14, "title": "conflicts", "head": dict(ours, sha="s14")},
+        {"number": 15, "title": "ready", "head": dict(ours, sha="s15")},
+        {"number": 16, "title": "not ours", "head": {"repo": {"full_name": "other/sample"}, "sha": "s16"}},
+    ]
+elif endpoint.endswith("/comments"):
+    answer = []
+elif "/check-runs" in endpoint:
+    sha = endpoint.split("/commits/")[1].split("/")[0]
+    runs = {
+        "s11": [("check", "queued", None), ("compat", "in_progress", None)],
+        "s12": [("check", "queued", None)],
+        "s13": [("check", "completed", "failure"), ("compat", "completed", "cancelled"), ("lint", "completed", "success")],
+        "s14": [("check", "completed", "success")],
+        "s15": [("check", "completed", "success")],
+    }[sha]
+    answer = {"check_runs": [{"name": n, "status": s, "conclusion": c} for n, s, c in runs]}
+elif "/actions/runs" in endpoint:
+    page = int(endpoint.rsplit("page=", 1)[1])
+    login = ["ssh-owner"] * 60 + ["someone"] * 40 if page == 1 else ["someone"] * 100
+    answer = {"total_count": 800, "workflow_runs": [{"actor": {"login": who}} for who in login]}
+else:
+    number = int(endpoint.rsplit("/", 1)[1])
+    state = {11: "blocked", 12: "blocked", 13: "blocked", 14: "dirty", 15: "clean"}[number]
+    answer = {"number": number, "mergeable_state": state, "head": {"sha": "s%d" % number}}
+print(json.dumps(answer))
+PY
+cp brain/forks/sample/cache.json "$tmp/f56-cache-was.json"
+git -C repos/sample remote set-url origin git@github.com:ssh-owner/sample.git
+env AI_BACKBONE_FORK_FORGE="$tmp/f56-forge.py" just fork-refresh sample >/dev/null
+f56_out=$("$(just _py)" .ai-backbone/forks.py summary 2>&1)
+check "fork-refresh reads each own pull request's merge state and checks, and the upstream queue" \
+  "grep -q '\"merge_state\": \"dirty\"' brain/forks/sample/cache.json && grep -q '\"checks_waiting\": 2' brain/forks/sample/cache.json && grep -q '\"queued\": 800' brain/forks/sample/cache.json && grep -q '\"ours\": 60' brain/forks/sample/cache.json && ! grep -q '\"number\": 16' brain/forks/sample/cache.json"
+check "the summary says in plain words which pull requests wait, fail or conflict" \
+  "grep -q '^sample: 2 of our PRs wait: checks wait for upstream runners (#11, #12)' <<<\"\$f56_out\" && grep -q '^sample: #13 failed check check, compat' <<<\"\$f56_out\" && grep -q '^sample: #14 has a conflict with the base branch' <<<\"\$f56_out\" && ! grep -q '#15' <<<\"\$f56_out\""
+check "the summary holds new pull requests while our share of the upstream queue is large" \
+  "grep -q '^sample: upstream CI queue 800 runs, at least 60 ours: hold new PRs until it drains' <<<\"\$f56_out\""
+cat > "$tmp/f56-clean.py" <<'PY'
+import json
+import sys
+endpoint = next(arg for arg in sys.argv[1:] if arg.startswith("repos/"))
+if "/pulls?" in endpoint:
+    answer = [{"number": 21, "title": "ready", "head": {"repo": {}, "sha": "c21"}}]
+elif "/check-runs" in endpoint:
+    answer = {"check_runs": [{"name": "check", "status": "completed", "conclusion": "success"}]}
+elif "/actions/runs" in endpoint:
+    answer = {"total_count": 400, "workflow_runs": []}
+elif endpoint.endswith("/pulls/21"):
+    answer = {"number": 21, "mergeable_state": "clean", "head": {"sha": "c21"}}
+else:
+    answer = []
+print(json.dumps(answer))
+PY
+env AI_BACKBONE_FORK_FORGE="$tmp/f56-clean.py" just fork-refresh sample >/dev/null
+f56_clean=$("$(just _py)" .ai-backbone/forks.py summary 2>&1)
+check "a clean fork prints no merge-problem line, and a small queue share prints no hold" \
+  "[ \$(grep -c '^sample:' <<<\"\$f56_clean\") -eq 1 ]"
+cp "$tmp/f56-cache-was.json" brain/forks/sample/cache.json
+git -C repos/sample remote set-url origin "$f47_origin"
 # A fork behind its upstream (backlog n-2e5b68). Upstream's own commits are
 # public there already, so a push reads only ours on top of them. The key is
 # put together here, so that no file of the backbone carries one.
