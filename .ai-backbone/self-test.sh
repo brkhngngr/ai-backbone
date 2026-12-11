@@ -223,6 +223,7 @@ lane_wants() {
     review) [ "$id" = review ]; return ;;
     fleet) [ "$id" = fleet ]; return ;;
     versions) [ "$id" = versions ]; return ;;
+    clone) [ "$id" = clone ]; return ;;
     fleetdisk) [ "$id" = fleetdisk ]; return ;;
     ports) [ "$id" = ports ]; return ;;
     panel) [ "$id" = panel ]; return ;;
@@ -1533,6 +1534,10 @@ printf '# core.just, version 1.0.1\n' > "$hub/bb/.ai-backbone/core.just"
 # Print what the tag is read from when this fails.
 check "a version bumped in unsaved work is not tagged on the commit before it" "{ git -C '$hub/bb' show origin/main:.ai-backbone/core.just; git -C '$hub/bb' remote -v; git -C '$hub/bb' ls-remote --tags origin; git -C '$hub/bb' tag; } 2>&1 | sed 's/^/diag: /'; online just _backbone-refresh '$hub/bb' && ! says 'v1.0.1' git -C '$hub/remote.git' tag && says 'v1.0.0' git -C '$hub/remote.git' tag"
 git -C "$hub/bb" checkout -q -- .ai-backbone/core.just
+# The version comes from `origin/main:.ai-backbone/core.just`; Git Bash rewrote that
+# argument into a Windows path list and the tag was never made (issue #17).
+git -C "$hub/remote.git" tag -d v1.0.0 >/dev/null 2>&1; git -C "$hub/bb" tag -d v1.0.0 >/dev/null 2>&1
+check "a version GitHub's main carries and no tag has is tagged there, read as origin/main:path" "says '^Backbone: tagged v1\.0\.0 on GitHub' online just _backbone-tag '$hub/bb' && says 'v1.0.0' git -C '$hub/remote.git' tag"
 # One at a time in that clone: a second session leaves quietly while the first
 # works, and a lock left by a run that died is cleared after ten minutes.
 moved "printf -- '- [ ] 2026-01-06, agent: sixth\n' >> docs/backlog.md"
