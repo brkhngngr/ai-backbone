@@ -316,8 +316,9 @@ own `.pre-commit-config.yaml` runs it alongside, both nets and not one instead
 of the other. `group-add`, `group-strip` and `group-repair` install these
 hooks, `just hooks-install` refreshes them in every repository under `repos/`,
 `just hooks-install <name>` one named one, and a save in the repository does
-too. A never-push repository keeps its refusing pre-push hook through all of
-it. For every repository whose `visibility` is `public`, also turn on the forge's own
+too. The hooks always name the shell's own folder, even when a temporary
+worktree of the shell (a delegate job's) writes them. A never-push repository
+keeps its refusing pre-push hook through all of it. For every repository whose `visibility` is `public`, also turn on the forge's own
 secret scanning and push protection. That server-side second net complements the
 local gate; it does not replace it.
 Delegate locks are per repository, so jobs in two projects may run at once while

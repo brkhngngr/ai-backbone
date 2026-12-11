@@ -225,4 +225,14 @@ check "a fork behind its upstream passes the range scan with our clean commit on
   "just _publish-scan repos/behind range"
 check "and fork-push sends that clean commit past the pre-push hook to our fork" \
   "just fork-push behind && [ \"\$(git -C '$tmp/behind.git' rev-parse main)\" = \"\$(git -C repos/behind rev-parse HEAD)\" ]"
+# _shell-hooks writes the resolved path (pwd -P); on macOS $TMPDIR is a link, so compare with the resolved form.
+fs47p=$(cd "$fs47" && pwd -P)
+git -C "$fs47" worktree add -q -b f47b-wt "$tmp/f47b-wt" >/dev/null 2>&1
+( cd "$tmp/f47b-wt" && just _shell-hooks "$fs47/repos/behind" ) >/dev/null 2>&1
+git -C "$fs47" worktree remove --force "$tmp/f47b-wt" >/dev/null 2>&1
+printf 'after\n' > repos/behind/src/after-wt.txt
+git -C repos/behind add -A
+git -C repos/behind commit -q --no-verify -m "feat: a commit after the worktree went"
+check "a second worktree of the shell writes the fork's hooks naming the first shell, and its push passes after that worktree is removed" \
+  "grep -qF -- \"-f '$fs47p/Justfile'\" repos/behind/.git/hooks/pre-push && ! grep -qF 'f47b-wt' repos/behind/.git/hooks/pre-push && git -C repos/behind push -q origin HEAD:refs/heads/f47b-wt-check && [ \"\$(git -C '$tmp/behind.git' rev-parse f47b-wt-check)\" = \"\$(git -C repos/behind rev-parse HEAD)\" ]"
 cd "$root" || exit 1
