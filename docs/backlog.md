@@ -154,3 +154,4 @@ project's name: the backbone is public and knows no project (spec 024). A
 - [ ] 2026-12-11, n-5b3465: just save said nothing new to save while one tracked file under src/ was modified (11.12); a plain git commit worked; same as n-0e8f1b
 - [ ] 2026-12-11, n-32cb92: .ai-backbone/fleet-lane.sh: on SIGTERM while the worker is inside git commit (pre-commit hook), the lane exits with a dirty tree and removes the worktree without a WIP commit; commit WIP with --no-verify before removing a dirty worktree
 - [ ] 2026-12-11, n-4e82ad: just save in a group root repo said nothing new to save with one tracked file modified and one untracked file under src; plain git add and commit worked; third sighting
+- [ ] 2026-12-11, n-cb0b1a: just fleet-cache-trim: a worker's scratchpad clone under the system temp folder keeps its target after the job is accepted; the recipe should list or trim those too
